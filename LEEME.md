@@ -110,6 +110,8 @@ propia hoja «Euporia · demandas» (no en la de formularios ni en el CRM). Su U
   y lo mismo en `AJUSTES` del script.
 - **Modo prueba:** sin `demandas_url` y en la versión de pruebas, la web usa la demanda D-000 y el enlace
   `/se-busca/nueva/?c=D-001-PRUEBA` en el navegador, sin enviar nada. En la web publicada, sin conexión, el tablón sale vacío.
+- **Gestor de leads (CRM):** no comparte script ni hoja. El CRM lee esta hoja cada hora con su archivo `Euporia.gs`
+  (en `Grao/content/crm-leads/`) y copia demandas, propietarios y solicitudes como leads. Un solo sentido: Euporia → CRM.
 - **Pendiente (segunda entrega):** avisos de vigencia a los 45, 75 y 85 días, pausa y renovación automáticas, y sellos.
 
 ## Calculadoras de hipoteca inversa y nuda propiedad
