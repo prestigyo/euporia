@@ -125,7 +125,7 @@ SITIO = {
     "demandas_url": "",
     "demandas": {
         # Puesta en contacto entre demandante y propietario (decidido por Ramón el 29-nov-2026)
-        "fee_contacto": "152,44 €",
+        "fee_contacto": "152,44 € (IVA incluido)",
         "max_imprescindibles": 5,
         "max_zonas": 3,
         "max_circulos": 6,          # por zona
