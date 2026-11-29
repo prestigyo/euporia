@@ -1,0 +1,147 @@
+/* =====================================================================
+   Euporia · demandas «Se busca en Valencia» y calculadora «dejar de buscar»
+   Usa los tokens de estilos.css (tono oscuro del ala off-market). Móvil primero.
+   ===================================================================== */
+
+/* ---------- Mapa ---------- */
+.mapa-marco { position: relative; }
+.mapa-lienzo { height: min(62svh, 460px); min-height: 300px; border: 1px solid var(--line); border-radius: 3px; background: #ddd;
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.mapa-lienzo-bajo { height: min(48svh, 360px); min-height: 260px; }
+.mapa-lienzo .leaflet-control-attribution { font: 400 11px/1.4 var(--sans); }
+.mapa-lienzo .leaflet-control-attribution a { color: #1f4f6e; }
+.mapa-pista { position: absolute; left: 50%; bottom: 2.2rem; transform: translateX(-50%); z-index: 500; pointer-events: none;
+  max-width: calc(100% - 2rem); padding: .55rem .9rem; background: rgba(20, 18, 16, .88); color: var(--cream); border-radius: 3px;
+  font-size: .86rem; line-height: 1.35; text-align: center; }
+.mapa-buscador { margin-bottom: .8rem; }
+.mapa-buscador-fila { display: flex; gap: .5rem; }
+.mapa-buscador-fila input { flex: 1; min-width: 0; }
+.mapa-buscador input[type="search"] { width: 100%; min-height: 48px; padding: .6rem .8rem; font: 400 .95rem/1.4 var(--sans); color: var(--fg);
+  background: var(--field); border: 1px solid var(--line); border-radius: 3px; }
+.tone-dark .mapa-buscador input[type="search"] { border-color: rgba(201, 168, 76, .45); }
+.mapa-estado:empty { display: none; }
+.mapa-estado { margin: .4rem 0 0; font-size: .86rem; color: var(--fg-soft); }
+.mapa-resultados { list-style: none; margin: .4rem 0 0; padding: 0; border: 1px solid var(--line); border-radius: 3px; }
+.mapa-resultados:empty { display: none; }
+.mapa-resultados li + li { border-top: 1px solid var(--line); }
+.mapa-resultados button { display: block; width: 100%; min-height: 44px; padding: .55rem .8rem; background: none; border: 0; color: var(--fg);
+  font: 400 .88rem/1.35 var(--sans); text-align: left; cursor: pointer; }
+.mapa-resultados button:hover, .mapa-resultados button:focus-visible { background: var(--bg-2); color: var(--accent); }
+.mapa-fuente { margin: .35rem 0 0; font-size: .76rem; color: var(--fg-soft); }
+.mapa-herramientas { display: flex; justify-content: flex-end; margin: 0 0 .6rem; }
+
+/* Zonas: pestañas, resumen y panel del círculo */
+.zonas-pestanas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; margin: 0 0 .8rem; }
+.zona-pestana { display: flex; align-items: flex-start; gap: .5rem; min-height: 56px; padding: .5rem .6rem; background: transparent; color: var(--fg-soft);
+  border: 1px solid var(--line); border-top: 3px solid var(--zona); border-radius: 3px; font: 400 .82rem/1.3 var(--sans); text-align: left; cursor: pointer; }
+.zona-pestana small { display: block; font-size: .74rem; color: var(--fg-soft); }
+.zona-pestana[aria-checked="true"] { color: var(--fg); border-color: var(--zona); background: var(--bg-2); font-weight: 500; }
+.zona-num { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 1.45rem; height: 1.45rem; border-radius: 50%;
+  background: var(--zona, var(--accent)); color: #fff; font: 500 .78rem/1 var(--sans); }
+.zonas-resumen { margin: .6rem 0 0; font-size: .86rem; color: var(--fg-soft); }
+.zonas-resumen.error-campo { color: #e8a87c; }
+.tone-light .zonas-resumen.error-campo { color: #9a3d1c; }
+.circulo-panel { margin-top: .8rem; padding: 1rem; border: 1px solid var(--line); border-radius: 3px; background: var(--bg-2); }
+.circulo-titulo { display: flex; align-items: center; gap: .5rem; margin: 0 0 .6rem; font-size: .9rem; }
+.circulo-radio { display: flex; flex-direction: column; gap: .4rem; margin-bottom: .9rem; font-size: .9rem; }
+.circulo-radio output { font-weight: 500; color: var(--accent); }
+.circulo-radio input[type="range"] { width: 100%; min-height: 36px; accent-color: var(--accent); }
+.circulo-escala { display: flex; justify-content: space-between; font-size: .74rem; color: var(--fg-soft); }
+@media (max-width: 520px) {
+  .zonas-pestanas { grid-template-columns: 1fr; }
+  .zona-pestana { min-height: 48px; align-items: center; }
+}
+
+/* ---------- Formulario de demanda ---------- */
+.demanda-wrap { max-width: 46rem; padding-bottom: 4rem; }
+.demanda-progreso { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin: .4rem 0 .6rem; }
+.demanda-progreso i { display: block; height: 100%; background: var(--accent); transition: width .25s; }
+.demanda-paso-n { font-size: .86rem; color: var(--fg-soft); margin: 0 0 1.4rem; }
+.demanda-h { font-size: clamp(1.7rem, 3.2vw, 2.2rem); margin: 1.6rem 0 .6rem; }
+.demanda-cuerpo > .demanda-h:first-child { margin-top: 0; }
+.demanda-grupo { font-family: var(--sans); font-weight: 500; font-size: 1rem; margin: 1.8rem 0 .5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.demanda-error:empty { display: none; }
+.demanda-aviso p:last-child, .demanda-hecho p:last-child { margin-bottom: 0; }
+.demanda-hecho h2 { margin-bottom: .6rem; }
+.demanda-modo p { margin: 0 0 .4rem; }
+.demanda-contador { position: sticky; top: calc(var(--header-h) + .4rem); z-index: 5; display: inline-block; margin: 0 0 .4rem; padding: .3rem .7rem;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 999px; font-size: .84rem; }
+.demanda-contador.lleno { border-color: var(--accent); color: var(--accent); }
+.demanda-leyenda { margin: 0 0 1rem; font-size: .88rem; }
+.demanda-leyenda summary { cursor: pointer; color: var(--accent); min-height: 44px; display: flex; align-items: center; }
+.demanda-leyenda dl { display: grid; grid-template-columns: auto 1fr; gap: .3rem 1rem; margin: .3rem 0 0; }
+.demanda-leyenda dt { font-weight: 500; }
+.demanda-leyenda dd { margin: 0; color: var(--fg-soft); }
+.demanda-libre { margin-top: 1.6rem; }
+.demanda-legal { padding: 1rem 1.1rem; border-left: 2px solid var(--accent); background: var(--bg-2); font-size: .92rem; }
+.demanda-legal p:last-child { margin-bottom: 0; }
+.demanda-legal strong { font-weight: 500; }
+.demanda-retirar { margin-top: 2rem; }
+.demanda-calc .calc { padding-top: 0; }
+.demanda-calc .calc-form { position: static !important; }
+.demanda-calc .calc-form > .btn { display: inline-flex !important; }
+.wizard-nav { flex-wrap: wrap; }
+
+/* Atributo: cinco botones (o tres en el formulario del propietario) */
+.atributo { border-top: 1px solid var(--line); padding: .9rem 0 .4rem; margin: 0; }
+.atributo legend { float: left; width: 100%; padding: 0; margin: 0 0 .55rem; font-weight: 500; font-size: .95rem; }
+.atributo legend small { font-weight: 400; color: var(--fg-soft); }
+.atributo-cats { clear: both; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .35rem; }
+.atributo-cats-3 { grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); }
+.atributo-cat { position: relative; display: flex; }
+.atributo-cat input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.atributo-cat span { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; padding: .4rem .35rem;
+  border: 1px solid var(--line); border-radius: 3px; font-size: .78rem; line-height: 1.2; text-align: center; color: var(--fg-soft); cursor: pointer; }
+.atributo-cat input:checked + span { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 500; }
+.atributo-cat input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.atributo-cat[data-cat="imprescindible"] input:checked + span { background: var(--cream); color: var(--night); border-color: var(--cream); }
+.tone-light .atributo-cat[data-cat="imprescindible"] input:checked + span { background: var(--ink); color: #fff; border-color: var(--ink); }
+.atributo-extra:not(:empty) { display: grid; gap: .8rem; margin: .7rem 0 .4rem; padding: .8rem 0 0 .9rem; border-left: 2px solid var(--line); }
+.atributo-extra .opcion-grupo { border: 0; padding: 0; margin: 0; }
+.atributo .error-campo:empty { display: none; }
+@media (max-width: 640px) {
+  .atributo-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .atributo-cats .atributo-cat:first-child { grid-column: 1 / -1; }
+}
+
+/* ---------- Listado y ficha ---------- */
+.demanda-tarjeta h3 { font-size: 1.35rem; }
+.demanda-pct { font-family: var(--serif); font-size: 1.3rem; color: var(--accent); }
+.demanda-cumple { margin: 0; font-size: .86rem; color: var(--fg-soft); }
+.demanda-ficha { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: start; }
+@media (max-width: 900px) { .demanda-ficha { grid-template-columns: minmax(0, 1fr); } }
+.demanda-ficha .demanda-h { margin-top: 0; }
+.demanda-zonas-lista { list-style: none; margin: 0 0 1rem; padding: 0; }
+.demanda-zonas-lista li { display: flex; gap: .6rem; align-items: flex-start; padding: .55rem 0; border-top: 1px solid var(--line); font-size: .93rem; color: var(--fg-soft); }
+.demanda-zonas-lista strong { color: var(--fg); font-weight: 500; }
+.demanda-sellos { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1.4rem; padding: 0; }
+.demanda-sellos li { padding: .25rem .7rem; border: 1px solid var(--line); border-radius: 999px; font-size: .8rem; color: var(--fg-soft); }
+.demanda-sellos li.sello { border-color: var(--accent); color: var(--accent); }
+.demanda-bloque { margin-bottom: 1.4rem; }
+.demanda-bloque h3 { font-family: var(--sans); font-weight: 500; font-size: 1rem; margin-bottom: .1rem; }
+.demanda-bloque .paso-intro { margin: 0 0 .4rem; font-size: .86rem; }
+.demanda-bloque li strong { color: var(--fg); font-weight: 500; }
+.demanda-bloque .alt { color: var(--fg-soft); }
+.estrellas { color: var(--accent); letter-spacing: .08em; }
+.demanda-importa { padding: 1rem 1.1rem; background: var(--bg-2); border: 1px solid var(--line); border-radius: 2px; }
+.demanda-importa h3 { font-family: var(--sans); font-weight: 500; font-size: .95rem; margin-bottom: .4rem; }
+.demanda-importa p { margin: 0; font-family: var(--serif); font-style: italic; font-size: 1.2rem; line-height: 1.35; }
+.demanda-propietario { margin-top: 2rem; scroll-margin-top: calc(var(--header-h) + 16px); }
+.demanda-propietario > .btn { margin-top: 1rem; }
+.demanda-resultado:not(:empty) { margin-top: 1.2rem; }
+.demanda-resultado:focus { outline: none; }
+.demanda-nota { margin: 2rem 0 4rem; }
+
+/* «Vendo algo muy parecido que podría encajar en esta demanda» (en móvil, en dos líneas) */
+.demanda-vendo { flex-wrap: wrap; text-align: center; line-height: 1.25; }
+@media (max-width: 560px) {
+  .demanda-vendo { flex-direction: column; gap: .1rem; width: 100%; padding-top: .55rem; padding-bottom: .55rem; }
+  .demanda-vendo .vendo-2 { font-size: .82rem; font-weight: 400; }
+}
+
+/* ---------- Calculadora «dejar de buscar» ---------- */
+.ddb-sem[data-sem="verde"] { border-left: 4px solid #4f9a62; }
+.ddb-sem[data-sem="ambar"] { border-left: 4px solid #d1a12d; }
+.ddb-sem[data-sem="rojo"] { border-left: 4px solid #c0583a; }
+.tone-dark .calc-avisos { background: var(--bg-2); }
+.ddb-fin { margin-top: 1rem; }

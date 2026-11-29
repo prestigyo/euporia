@@ -1,0 +1,25 @@
+---
+ruta: /se-busca/nueva/
+titulo: Tu ficha de demanda
+descripcion: Formulario personal para crear tu ficha de demanda de vivienda en Euporia. Se abre solo con el enlace que te hemos enviado.
+tono: oscuro
+nav: off-market
+padre: /se-busca/
+miga: Tu ficha de demanda
+indexar: no
+js: leaflet demandas-logica demandas-api demandas-mapa dejar-de-buscar demanda-form
+css: leaflet demandas
+actualizado: 2026-11-29
+---
+<!--
+  Formulario de 5 pasos (estaticos/demanda-form.js). Sin código válido (?c=D-001-CLAVE) ni enlace privado (?t=TOKEN) no se abre.
+  Cada paso se guarda en la hoja «Euporia · demandas» al avanzar.
+-->
+<div class="wrap demanda-wrap">
+  <div class="page-head guia-head">
+    <h1>Tu ficha de demanda</h1>
+    <p class="lead">Cuéntanos qué necesitas de verdad, para que un propietario pueda comparar su casa con tu búsqueda. Son unos diez minutos y se guarda al pasar de paso.</p>
+  </div>
+  <div id="demanda-form"></div>
+  <noscript><p class="vacio">Este formulario necesita JavaScript. Si lo prefieres, escríbenos y lo rellenamos contigo por teléfono.</p></noscript>
+</div>

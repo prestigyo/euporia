@@ -1,0 +1,78 @@
+---
+ruta: /herramientas/dejar-de-buscar/
+titulo: ¿Cuánto vale dejar de buscar? Calculadora
+descripcion: Cuánto puedes pagar por encima del valor de mercado por la casa que de verdad te encaja, sin tocar tu colchón: entrada, ITP, gastos, cuota y esfuerzo.
+tono: oscuro
+nav: off-market
+padre: /se-busca/
+miga: Cuánto vale dejar de buscar
+articulo: si
+aplicacion: si
+js: demandas-logica demandas-api dejar-de-buscar
+css: demandas
+actualizado: 2026-11-29
+---
+<!--
+  Calculadora en estaticos/dejar-de-buscar.js (supuestos en SUPUESTOS, casos de prueba en su cabecera).
+  Si cambias un supuesto o un umbral, actualiza «Cómo está hecha» y las preguntas frecuentes de esta página.
+-->
+<div class="wrap">
+  <div class="page-head guia-head">
+    <h1>¿Cuánto vale dejar de buscar?</h1>
+    <p class="lead">Cuando por fin aparece la casa que encaja, la pregunta es cuánto puedes pagar por encima de lo que vale sin ponerte en riesgo. Casi siempre el límite es el ahorro, no la cuota: el banco presta sobre el menor entre el precio y la tasación, y lo que pagues de más sale de tu bolsillo.</p>
+  </div>
+
+  <div id="ddb-pagina" aria-label="Calculadora: cuánto vale dejar de buscar"></div>
+  <noscript><p class="note">Esta calculadora necesita JavaScript. Si lo prefieres, escríbenos y hacemos los números contigo.</p></noscript>
+
+  <div id="ddb-fin" class="aside-band ddb-fin">
+    <div id="ddb-con-codigo">
+      <h2>Crear mi ficha de demanda</h2>
+      <p>Tus números pasan al paso 4 de tu ficha. Son privados: en la ficha solo sale el sello «Sabe cuánto puede pagar», sin cifras.</p>
+      <p><button class="btn" type="button" id="ddb-crear">Crear mi ficha de demanda</button></p>
+    </div>
+    <div id="ddb-sin-codigo">
+      <h2>Crear mi ficha de demanda</h2>
+      <p>La ficha se crea con un enlace personal. Déjanos tu contacto y te lo enviamos; si quieres, con estos números, para no repetirlos.</p>
+      <form class="form-card" id="ddb-solicitud" novalidate>
+        <div class="form-grid">
+          <label class="campo"><span>Nombre</span><input type="text" name="nombre" autocomplete="name" required maxlength="80"></label>
+          <label class="campo"><span>Teléfono o correo</span><input type="text" name="contacto" autocomplete="email" required maxlength="120"></label>
+          <label class="campo full"><span>¿Dónde buscas? <small>(opcional)</small></span><textarea name="mensaje" maxlength="600" style="min-height:4.5rem"></textarea></label>
+          <label class="check full"><input type="checkbox" name="acepta_privacidad" value="sí" required> <span>Acepto que Euporia use estos datos y los números de la calculadora para enviarme el enlace de mi ficha de demanda. <a class="link" href="/aviso-legal/#demandas">Privacidad</a></span></label>
+          <div class="hp" aria-hidden="true"><label>Web <input type="text" name="web" tabindex="-1" autocomplete="off"></label></div>
+          <div class="full"><button class="btn" type="submit">Pedir mi enlace</button><p class="estado-envio" role="status" aria-live="polite"></p></div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <article class="guia">
+    <h2>Por qué el límite suele ser el ahorro</h2>
+    <p>El banco presta, como mucho, el 80 % del <strong>menor</strong> entre el precio y la tasación. Si pagas 20.000 € por encima de lo que tasa la casa, esos 20.000 € no los financia nadie: los pones tú, y encima pagas el impuesto de la compra sobre el precio entero. Por eso la cuota casi nunca es el problema; el problema es el dinero que tienes que poner el día de la firma.</p>
+    <h2>Un ejemplo con números redondos</h2>
+    <p>Casa tasada en 300.000 €, ITP del 9 %, 3.000 € de gastos, 15.000 € de colchón que no se tocan, ingresos de 4.200 € al mes e hipoteca al 3 % a 30 años:</p>
+    <ul>
+      <li>Con 95.000 € ahorrados, el máximo son unos <strong>265.517 €</strong>: 34.483 € por debajo de la tasación. Cuota de 896 € (21 % de los ingresos).</li>
+      <li>Con 110.000 €, unos <strong>304.587 €</strong>: 4.587 € por encima de la tasación, no 30.000. Cuota de 1.012 € (24 %).</li>
+      <li>Con 130.000 €, unos <strong>322.936 €</strong>: 22.936 € por encima. La cuota sigue en 1.012 €, porque el préstamo ya no crece.</li>
+    </ul>
+    <p>Si llevas meses buscando, la calculadora te enseña también lo que te ha costado: alquiler, desplazamientos o guardamuebles. Es un dato para comparar con tu margen, no una razón para decidir deprisa.</p>
+
+    <details class="mas-info">
+      <summary>Cómo está hecha esta calculadora</summary>
+      <p>Préstamo = 80 % del menor entre precio y tasación. Dinero que pones = precio − préstamo + ITP × precio + gastos. Con A el ahorro, C el colchón, G los gastos, T la tasación y t el ITP, el precio máximo es P = (A − C − G) / (0,2 + t); si sale por encima de la tasación, P = (A − C − G + 0,8 × T) / (1 + t). La cuota es la de un préstamo con amortización francesa, y el esfuerzo es la cuota más otras deudas entre los ingresos netos.</p>
+      <p>Semáforo: verde si te llega el ahorro y el esfuerzo no pasa del 30 %; ámbar entre el 30 y el 35 %; rojo si no te llega el ahorro o pasa del 35 %. El colchón por defecto son seis meses de gastos. El ITP es el 9 % general de la vivienda usada en la Comunidad Valenciana y se puede cambiar; no aplicamos tipos reducidos automáticamente porque dependen de requisitos que tiene que confirmar tu asesor.</p>
+      <p>Las cuentas se hacen en tu dispositivo. Solo nos llegan si pulsas «Crear mi ficha de demanda» o nos pides el enlace.</p>
+    </details>
+  </article>
+
+  <h2 class="section-title">Preguntas frecuentes</h2>
+  <div class="faq">
+    <details><summary>¿Por qué no puedo pagar mucho más si la cuota me cabe?</summary><div class="inner"><p>Porque el banco presta sobre el menor entre el precio y la tasación. Lo que pagues por encima de la tasación sale entero de tu ahorro, más el impuesto de la compra sobre ese extra.</p></div></details>
+    <details><summary>¿Qué es el colchón?</summary><div class="inner"><p>El dinero que no tocarías pase lo que pase, para imprevistos después de mudarte. Por defecto proponemos seis meses de gastos; pon el que te dé tranquilidad.</p></div></details>
+    <details><summary>¿El 9 % de ITP vale para todos?</summary><div class="inner"><p>Es el tipo general de la vivienda usada en la Comunidad Valenciana. Hay tipos reducidos con requisitos de edad, renta o precio, y fuera de la Comunidad Valenciana el tipo es otro. Cámbialo si te corresponde otro y confírmalo con tu asesor o con el notario.</p></div></details>
+    <details><summary>¿Esto es una oferta de hipoteca?</summary><div class="inner"><p>No. Es una orientación con supuestos que puedes cambiar. El banco decide con su propia tasación, tus papeles y sus criterios. No es asesoramiento financiero.</p></div></details>
+  </div><!-- /faq -->
+  <p class="revision" style="margin-bottom:4rem">Revisión de los supuestos: {{revision}}.</p>
+</div>
