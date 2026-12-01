@@ -275,8 +275,8 @@
       sub: `${f.titulo}. ${f.zona}. ` +
         (f.cualificacion === "dossier" ? "El propietario pide acreditar cómo vas a pagar (preaprobación hipotecaria o prueba de fondos) antes del dossier. " : "") +
         (f.nda !== false ? "Te enviaremos el acuerdo de confidencialidad y, cuando lo firmes, el dossier con tu nombre en cada página." : "Te enviaremos el dossier con tu nombre en cada página.") }),
-    aviso: (f) => ({ titulo: `Avisarme si ${f.ref} queda libre`, sub: `${f.titulo}. ${f.zona}. Está reservada; si la operación no sigue adelante, te escribimos.`, boton: "Avisarme" }),
-    busqueda: () => ({ titulo: "Dejar mi búsqueda", sub: "Te escribimos cuando entre una propiedad que encaje. No compartimos tu búsqueda con nadie.", boton: "Guardar mi búsqueda" })
+    // Quien busca casa sin propiedad concreta va a la ficha de demanda (/se-busca/#pedir-enlace): un solo canal de demandas
+    aviso: (f) => ({ titulo: `Avisarme si ${f.ref} queda libre`, sub: `${f.titulo}. ${f.zona}. Está reservada; si la operación no sigue adelante, te escribimos.`, boton: "Avisarme" })
   };
 
   function abrirDialogo(modo, f = {}) {
@@ -308,7 +308,6 @@
     propietario: "Recibido. Te llamaremos o escribiremos para hablar de tu propiedad. Nada se publica sin tu autorización por escrito.",
     dossier: "Solicitud enviada. Te escribiremos con el acuerdo de confidencialidad; en cuanto lo firmes, te enviamos el dossier.",
     aviso: "Hecho. Te escribiremos si la propiedad vuelve a estar disponible.",
-    busqueda: "Búsqueda guardada. Te escribiremos cuando entre algo que encaje.",
     valoracion: "Recibido. Te contactaremos para concretar la valoración.",
     hipoteca: "Recibido. Te escribiremos para presentarte al intermediario. No te comprometes a nada.",
     documento: "Recibido. Te contactaremos para decirte qué necesitamos de ti y, si tiene algún coste, cuánto es antes de empezar."

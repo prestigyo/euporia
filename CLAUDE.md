@@ -49,6 +49,7 @@ Todas hacen las cuentas en el navegador. Estilos con las clases `.calc*` de `est
 | `/documentos/planos-de-la-vivienda/croquis/` | `documentos-planos-croquis.html` | `croquis.js` | Croquis de medidas por estancias; no es un plano y lo dice |
 | `/documentos/para-vender/` | `documentos-para-vender.html` | `documentos-venta.js` | Documentos para vender según el caso; cada dato con su fuente en la página |
 | `/vender-sin-publicar/preparar-ficha/` | `vender-preparar-ficha.html` | `ficha.js` | Ficha ciega off-market, cinco niveles |
+| `/herramientas/dejar-de-buscar/` | `herramientas-dejar-de-buscar.html` | `dejar-de-buscar.js` | Precio máximo sobre la tasación; también es el paso 4 de la ficha de demanda |
 
 **Valorador conceptual (`conceptual.js`):** ocho dimensiones (luz y aire, calma, la vida que cabe, distribución, barrio y servicios, vida de barrio,
 cuerpo de la casa, carácter) con preguntas cerradas → perfil 0–100, argumentos de venta y frenos. El valor en euros **solo** parte de una

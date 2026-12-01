@@ -120,6 +120,26 @@ SITIO = {
     # Vacío: el buscador funciona igual, pero no guarda nada ni lo dice en la página.
     "buscador_log": "https://script.google.com/macros/s/AKfycbwRZeAjEWv442QgKPayGmJAeupC7tpf_Cdm-UDnS68ZqLNYc47C-QHpRGMbsTdXx2X0/exec",
 
+    # Demandas «Se busca en Valencia» (euporia-demandas.gs, en su propia hoja «Euporia · demandas»).
+    # Vacío: en local se ven con la demanda de prueba D-000; en la web publicada, el tablón sale vacío.
+    "demandas_url": "https://script.google.com/macros/s/AKfycbxLKgSiLwK4IlovN1OCssxM57y-Rbbwnn8rtcTwVdtyxdsYhBSidAXgXb2SVoUZDfoH/exec",
+    "demandas": {
+        # Puesta en contacto entre demandante y propietario (decidido por Ramón el 29-nov-2026)
+        "fee_contacto": "152,44 € (IVA incluido)",
+        "max_imprescindibles": 5,
+        "max_zonas": 3,
+        "max_circulos": 6,          # por zona
+        "area_max_km2": 30,         # suma de las áreas de los círculos de una zona
+        "radio_min": 200, "radio_max": 10000,   # metros
+        "dias_vigencia": 90,
+    },
+    # Mapa. Política de uso de las teselas de OpenStreetMap: https://operations.osmfoundation.org/policies/tiles/
+    # Si crece el tráfico, cambia aquí el proveedor (y su atribución) sin tocar nada más.
+    "mapa_teselas": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    "mapa_atribucion": '&copy; <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a>',
+    # Proveedor de búsqueda de lugares: lo llama el Apps Script de demandas (ver AJUSTES.lugares allí).
+    "lugares_proveedor": "Nominatim (OpenStreetMap)",
+
     # Una ficha off-market con cualquiera de estos términos no se muestra
     "terminos_vetados": ["subasta", "urgente", "urgencia", "embargo", "ejecucion", "deuda", "impago",
                          "desahucio", "lanzamiento", "herencia", "heredero", "divorcio", "separacion",
@@ -233,7 +253,7 @@ def seccion(p: dict) -> str:
         return "Documentos"
     if r.startswith(("/vender-sin-publicar/", "/valorar-mi-casa/")):
         return "Vendedores"
-    if r.startswith(("/off-market/", "/valorar-visita/")):
+    if r.startswith(("/off-market/", "/valorar-visita/", "/se-busca/", "/herramientas/dejar-de-buscar/")):
         return "Compradores"
     return "General"
 
@@ -243,7 +263,10 @@ def url_absoluta(ruta: str) -> str:
 
 
 def cfg(clave: str) -> str:
-    valor = SITIO.get(clave, "")
+    # Admite claves anidadas: {{cfg:demandas.fee_contacto}}
+    valor = SITIO
+    for parte in clave.split("."):
+        valor = valor.get(parte, "") if isinstance(valor, dict) else ""
     if valor:
         return e(str(valor))
     if not SITIO["prototipo"]:
@@ -357,13 +380,18 @@ def buscador(origen: str = "inicio") -> str:
 NO_BUSCABLES = {"/", "/404.html", "/aviso-legal/"}
 
 
+def indexable(p: dict) -> bool:
+    """«indexar: no» en el bloque de datos: noindex, fuera del sitemap y del buscador (p. ej. las fichas de demanda)."""
+    return p.get("indexar", "si") != "no" and p["ruta"] != "/404.html"
+
+
 def indice_buscador(paginas: list) -> None:
     """Escribe docs/buscador.json: por página, su título visible, sección, descripción y las palabras
     que la describen (títulos de apartados y preguntas frecuentes). Unos pocos KB, y solo se descarga
     cuando alguien empieza a escribir."""
     entradas = []
     for p in paginas:
-        if p["ruta"] in NO_BUSCABLES:
+        if p["ruta"] in NO_BUSCABLES or not indexable(p):
             continue
         cuerpo = p["cuerpo"]
         h1 = re.search(r"<h1[^>]*>(.*?)</h1>", cuerpo, re.S)
@@ -482,7 +510,7 @@ def dialogo_offmarket() -> str:
       <label class="campo"><span>Eres</span>
         <select name="perfil" required><option value="">Elige uno</option><option>Comprador particular</option><option>Inversor</option><option>Profesional que busca para un cliente</option></select>
       </label>
-      <fieldset class="full form-grid" data-modo="dossier busqueda">
+      <fieldset class="full form-grid" data-modo="dossier">
         <label class="campo"><span>Presupuesto máximo</span><input type="text" name="presupuesto" inputmode="numeric" placeholder="€" required></label>
         <label class="campo"><span>¿Cuándo quieres comprar?</span>
           <select name="plazo" required><option value="">Elige una opción</option><option>Ya</option><option>En los próximos 3 meses</option><option>En 6 meses</option><option>Más adelante</option></select>
@@ -490,10 +518,6 @@ def dialogo_offmarket() -> str:
         <label class="campo full"><span>¿Cómo comprarías?</span>
           <select name="compra" required><option value="">Elige una opción</option><option>Con fondos propios</option><option>Con financiación</option><option>Aún no lo sé</option></select>
         </label>
-      </fieldset>
-      <fieldset class="full form-grid" data-modo="busqueda">
-        <label class="campo full"><span>¿Qué buscas?</span><textarea name="busca" required placeholder="Tipo de inmueble, tamaño, uso…"></textarea></label>
-        <label class="campo full"><span>Zona</span><input type="text" name="zona"></label>
       </fieldset>
       <label class="campo full"><span>Mensaje <small>(opcional)</small></span><textarea name="mensaje" style="min-height:5rem"></textarea></label>
       <fieldset class="full" data-modo="dossier" data-nda>
@@ -731,6 +755,8 @@ def pie(p: dict) -> str:
       <li><a href="/valorar-mi-casa/">Valorador conceptual de viviendas</a></li>
       <li><a href="/documentos/planos-de-la-vivienda/croquis/">Croquis de tu casa</a></li>
       <li><a href="/valorar-visita/">Valorar una visita</a></li>
+      <li><a href="/se-busca/">Se busca en Valencia</a></li>
+      <li><a href="/herramientas/dejar-de-buscar/">Cuánto vale dejar de buscar</a></li>
       <li><a href="/off-market/cuanta-hipoteca-puedo-pedir/">Cuánta hipoteca puedo pedir</a></li>
       <li><a href="/documentos/">Documentos de tu vivienda</a></li>
       <li><a href="/documentos/para-vender/">Documentos para vender</a></li>
@@ -749,7 +775,7 @@ def renderizar(p: dict, paginas_por_ruta: dict) -> str:
     es_404 = p["ruta"] == "/404.html"
     titulo = p["titulo"] if es_inicio else f'{p["titulo"]} · {SITIO["nombre"]}'
     url = url_absoluta(p["ruta"])
-    robots = "noindex, nofollow" if (SITIO["prototipo"] or es_404) else "index, follow"
+    robots = "noindex, nofollow" if (SITIO["prototipo"] or es_404) else ("index, follow" if indexable(p) else "noindex, follow")
     tono = "tone-dark" if p.get("tono") == "oscuro" else "tone-light"
     color = "#141210" if tono == "tone-dark" else "#f6f5f2"
     cuerpo = rellenar_huecos(p["cuerpo"], p["ruta"])
@@ -761,14 +787,17 @@ def renderizar(p: dict, paginas_por_ruta: dict) -> str:
     # js: admite varios scripts separados por espacios (p. ej. «precios-vivienda hipoteca»), en ese orden
     script_extra = "".join(f'<script src="/assets/{j}.js?v={version(j + ".js")}" defer></script>\n'
                            for j in p.get("js", "").split())
-    css_extra = (f'<link rel="stylesheet" href="/assets/{p["css"]}.css?v={version(p["css"] + ".css")}">\n'
-                 if p.get("css") else "")
+    # css: admite varias hojas separadas por espacios (p. ej. «leaflet demandas»)
+    css_extra = "".join(f'<link rel="stylesheet" href="/assets/{c}.css?v={version(c + ".css")}">\n'
+                        for c in p.get("css", "").split())
     medicion = (f'<script src="/assets/medicion.js?v={version("medicion.js")}" defer></script>\n'
                 if analitica_activa() else "")
     tipo_og = "article" if p.get("articulo") == "si" else "website"
     config_js = json.dumps({"endpoint": SITIO["endpoint"], "fichasUrl": SITIO["fichas_url"],
                             "base": SITIO["base"], "buscadorLog": SITIO["buscador_log"],
                             "terminosVetados": SITIO["terminos_vetados"],
+                            "demandasUrl": SITIO["demandas_url"], "demandas": SITIO["demandas"],
+                            "mapa": {"teselas": SITIO["mapa_teselas"], "atribucion": SITIO["mapa_atribucion"]},
                             "whatsapp": SITIO["whatsapp"], "prototipo": SITIO["prototipo"],
                             "ga4": SITIO["ga4"], "clarity": SITIO["clarity"], "herramienta": (p.get("js", "").split() or [""])[-1],
                             "seccion": seccion(p)},
@@ -849,9 +878,10 @@ def main() -> None:
         archivo.write_text(renderizar(p, por_ruta), encoding="utf-8")
 
     indice_buscador(paginas)
+    comprobar_logica_demandas()
 
     urls = "\n".join(f"  <url><loc>{e(url_absoluta(p['ruta']))}</loc><lastmod>{actualizado(p)}</lastmod></url>"
-                     for p in paginas if p["ruta"] != "/404.html")
+                     for p in paginas if indexable(p))
     (SALIDA / "sitemap.xml").write_text(
         f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}\n</urlset>\n',
         encoding="utf-8")
@@ -876,6 +906,20 @@ def main() -> None:
         print("Aviso: modo prototipo (noindex). La versión indexable se genera en Cloudflare.")
     else:
         comprobar_publicacion()
+
+
+def comprobar_logica_demandas() -> None:
+    """La puntuación y el difuminado de las demandas viven en dos copias: estaticos/demandas-logica.js (web, modo prueba)
+    y euporia-demandas.gs (servidor, el que manda). Si no coinciden, avisa."""
+    patron = re.compile(r"// === LÓGICA COMÚN · inicio ===.*?// === LÓGICA COMÚN · fin ===", re.S)
+    gs = RAIZ / "euporia-demandas.gs"
+    if not gs.exists():
+        return
+    a = patron.search((ESTATICOS / "demandas-logica.js").read_text(encoding="utf-8"))
+    b = patron.search(gs.read_text(encoding="utf-8"))
+    if not a or not b or a.group(0) != b.group(0):
+        print("Aviso: la lógica común de demandas no coincide entre estaticos/demandas-logica.js y euporia-demandas.gs. "
+              "Copia el bloque «LÓGICA COMÚN» de uno a otro.")
 
 
 def comprobar_publicacion() -> None:

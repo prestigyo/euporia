@@ -1,0 +1,77 @@
+---
+ruta: /se-busca/
+titulo: Se busca en Valencia: demandas de vivienda
+descripcion: Familias que buscan casa en Valencia y han contado qué necesitan de verdad. Si tienes una casa parecida, dínoslo sin publicarla ni dar la dirección.
+tono: oscuro
+nav: off-market
+padre: /off-market/
+miga: Se busca en Valencia
+servicio: Puesta en contacto entre compradores y propietarios (off-market)
+js: demandas-logica demandas-api demandas
+css: demandas
+actualizado: 2026-11-29
+---
+<!--
+  Tablón de demandas. Solo salen demandas verificadas por teléfono y no caducadas (90 días).
+  Los datos llegan de euporia-demandas.gs (SITIO["demandas_url"]); el servidor nunca manda los privados.
+  Las fichas individuales (/se-busca/ficha/) llevan noindex; este listado sí se indexa.
+-->
+<div class="wrap">
+  <div class="page-head guia-head">
+    <h1>Se busca en Valencia</h1>
+    <p class="lead">Familias que buscan casa y nos han contado qué necesitan de verdad: lo imprescindible, lo que aceptan a cambio y lo que pagarían algo más por tener. Si tienes una casa parecida, puedes decírnoslo sin publicarla ni dar la dirección.</p>
+  </div>
+
+  <ol class="pasos" aria-label="Cómo funciona">
+    <li><h3>Quien busca rellena su ficha</h3><p>Con su enlace personal: zonas en el mapa, lo que importa, plazo y presupuesto.</p></li>
+    <li><h3>La verificamos</h3><p>Le llamamos para comprobar presupuesto, financiación y plazo. Solo entonces se publica, sin datos personales.</p></li>
+    <li><h3>Tú comparas tu casa</h3><p>Marcas qué cumple y ves cuánto encaja. Nos escribes a nosotros, nunca al demandante.</p></li>
+    <li><h3>Si os interesa a los dos</h3><p>Firmáis una hoja de intermediación antes de compartir datos. Euporia no representa a ninguna de las partes.</p></li>
+  </ol>
+
+  <form class="filtros" role="search" aria-label="Filtrar demandas" onsubmit="return false">
+    <label>Municipio<select id="f-municipio"><option value="">Todos</option></select></label>
+    <label>Tipo de vivienda<select id="f-tipo-d"><option value="">Todos</option></select></label>
+    <p class="cuenta" id="cuenta-d" aria-live="polite"></p>
+  </form>
+
+  <p class="note" id="nota-prueba" hidden>Modo prueba: la demanda D-000 es un ejemplo para ver cómo funciona. No corresponde a nadie real.</p>
+  <div class="fichas" id="demandas-lista"></div>
+  <div class="vacio" id="vacio-d" hidden><p>Todavía no hay demandas publicadas.</p><a class="btn ghost" href="#pedir-enlace">Crear mi ficha de demanda</a></div>
+  <noscript><p class="vacio">Para ver las demandas necesitas activar JavaScript. También puedes escribirnos por WhatsApp.</p></noscript>
+
+  <section id="encajan" hidden aria-labelledby="encajan-t">
+    <h2 class="section-title" id="encajan-t" style="margin-top:3rem">Otras demandas que encajan con tu casa</h2>
+    <p class="cuenta" style="margin:0 0 1rem" aria-live="polite"></p>
+    <div class="fichas"></div>
+  </section>
+
+  <section class="two-col pedir-enlace" id="pedir-enlace" aria-labelledby="pedir-t">
+    <div>
+      <h2 class="section-title" id="pedir-t">¿Buscas casa?</h2>
+      <p class="lead">Crea tu ficha de demanda. Déjanos tu contacto y te enviamos tu enlace personal: en unos diez minutos nos cuentas tus zonas, lo que necesitas de verdad y tu presupuesto. Te llamamos para verificarla y solo entonces se publica, sin tus datos.</p>
+      <p class="note">Antes, si quieres, mira <a class="link" href="/herramientas/dejar-de-buscar/">cuánto puedes pagar por encima del valor de mercado</a> sin ponerte en riesgo. Desde la calculadora también puedes pedir el enlace, con tus números.</p>
+    </div>
+    <form class="form-card" data-solicitud-enlace novalidate>
+      <h3 class="demanda-h" style="margin-top:0">Pedir mi enlace</h3>
+      <div class="form-grid">
+        <label class="campo"><span>Nombre</span><input type="text" name="nombre" autocomplete="name" required maxlength="80"></label>
+        <label class="campo"><span>Teléfono o correo</span><input type="text" name="contacto" autocomplete="email" required maxlength="120"></label>
+        <label class="campo full"><span>¿Dónde buscas? <small>(opcional)</small></span><textarea name="mensaje" maxlength="600" style="min-height:4.5rem"></textarea></label>
+        <label class="check full"><input type="checkbox" name="acepta_privacidad" value="sí" required> <span>Acepto que Euporia use estos datos para enviarme el enlace de mi ficha de demanda. <a class="link" href="/aviso-legal/#demandas">Privacidad</a></span></label>
+        <div class="hp" aria-hidden="true"><label>Web <input type="text" name="web" tabindex="-1" autocomplete="off"></label></div>
+        <div class="full"><button class="btn" type="submit">Pedir mi enlace</button><p class="estado-envio" role="status" aria-live="polite"></p></div>
+      </div>
+    </form>
+  </section>
+
+  <h2 class="section-title" style="margin-top:3rem">Preguntas frecuentes</h2>
+  <div class="faq">
+    <details><summary>¿Quién está detrás de cada demanda?</summary><div class="inner"><p>Una persona o una familia que busca vivienda y con la que hemos hablado por teléfono para comprobar su presupuesto, cómo va a pagar y cuándo quiere entrar. Su nombre y su contacto no se publican nunca.</p></div></details>
+    <details><summary>Si mi casa encaja, ¿qué datos doy?</summary><div class="inner"><p>Un punto aproximado en el mapa (no la dirección), una forma de contacto y, si quieres, un precio orientativo. Nos llega solo a nosotros; el demandante no recibe nada tuyo sin tu permiso.</p></div></details>
+    <details><summary>¿A quién representa Euporia?</summary><div class="inner"><p>A ninguna de las partes. Ponemos en contacto a quien busca con quien vende. Si hay interés por las dos, se firma una hoja de intermediación antes de compartir datos, con el coste de la puesta en contacto, {{cfg:demandas.fee_contacto}}, y quién lo paga, y con el precio cerrado de cualquier servicio opcional antes de contratarlo.</p></div></details>
+    <details><summary>¿Cuánto dura una demanda publicada?</summary><div class="inner"><p>90 días desde que la verificamos. Cada ficha dice cuándo se verificó y cuándo caduca. Quien busca puede corregirla o retirarla cuando quiera desde su enlace privado.</p></div></details>
+  </div><!-- /faq -->
+
+  <p class="note" style="margin:2.5rem 0 4rem">Mapa y nombres de lugares: © colaboradores de OpenStreetMap. Las zonas de cada ficha son aproximadas: los círculos están agrandados y desplazados para que no se pueda saber el punto exacto.</p>
+</div>

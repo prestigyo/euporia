@@ -36,6 +36,10 @@ euporia-apps-script.gs Backend de formularios y fichas (Google Apps Script → G
 | `/documentos/para-vender/` | `contenido/documentos-para-vender.html` (lista de documentos para vender según el caso, usa `estaticos/documentos-venta.js`; no envía nada, «Pedir ayuda» rellena el formulario de documentos con lo que falta) |
 | `/valorar-mi-casa/` | `contenido/valorar-mi-casa.html` (valorador conceptual para propietarios, usa `estaticos/conceptual.js`) |
 | `/valorar-visita/` | `contenido/valorar-visita.html` (calculadora para compradores, usa `estaticos/visita.js`) |
+| `/se-busca/` | `contenido/se-busca.html` (tablón de demandas verificadas, usa `estaticos/demandas.js`) |
+| `/se-busca/ficha/?d=D-001` | `contenido/se-busca-ficha.html` (ficha pública de una demanda y formulario del propietario; noindex) |
+| `/se-busca/nueva/?c=D-001-CLAVE` | `contenido/se-busca-nueva.html` (formulario de 5 pasos del demandante, usa `estaticos/demanda-form.js`; noindex) |
+| `/herramientas/dejar-de-buscar/` | `contenido/herramientas-dejar-de-buscar.html` (calculadora, usa `estaticos/dejar-de-buscar.js`) |
 | `/documentos/` y sus cuatro guías | `contenido/documentos*.html` (nota simple, valor de referencia, certificado energético, planos; formulario `{{form_documento:clave}}` → hoja «Documentos») |
 | `/quienes-somos/` | `contenido/quienes-somos.html` |
 | `/aviso-legal/` | `contenido/aviso-legal.html` |
@@ -81,6 +85,34 @@ Nunca usa precios por zona ni €/m². Supuestos en `VALOR`. Si no tiene cifra, 
 - Lógica, preguntas y puntuaciones: `estaticos/conceptual.js` (`D`, `UMBRAL`, `ARREGLO`). Casos de prueba en su cabecera.
 - No envía nada: las respuestas se guardan en el navegador (`localStorage`, clave `euporia_conceptual`). WhatsApp abre el resumen y la persona decide si lo manda.
 - Si cambias preguntas o umbrales, revisa el texto y las FAQ de `contenido/valorar-mi-casa.html`.
+
+## Demandas «Se busca en Valencia»
+
+Tablón de demandas de vivienda verificadas, dentro del ala off-market. Backend propio: `euporia-demandas.gs`, en su
+propia hoja «Euporia · demandas» (no en la de formularios ni en el CRM). Su URL /exec va en `SITIO["demandas_url"]`.
+
+- **Alta:** en la hoja, menú Demandas → Nueva demanda. Crea el código (D-001), una clave y el enlace
+  `/se-busca/nueva/?c=D-001-CLAVE`. Ese enlace solo sirve hasta que se envía la demanda; después, el demandante usa
+  el enlace privado `?t=…` que le llega por correo para corregirla o retirarla.
+- **Verificar:** llamar, comprobar presupuesto, financiación y plazo, y menú Demandas → Verificar la demanda seleccionada.
+  Se publica 90 días. Si el demandante cambia presupuesto, forma de pago o zonas, vuelve a «pendiente».
+- **Privado y público:** el servidor solo devuelve lo que construye `publica_()`. Los círculos exactos nunca salen:
+  la ficha muestra el centro redondeado a 2 decimales y el radio + 1 km (mínimo 1 km).
+- **Puntuación:** `puntuar` en la lógica común. Pesos en `PESOS` (y `AJUSTES.pesos` en el script). Al propietario se le
+  enseña calculada con los círculos difuminados (para que no se puedan adivinar los exactos probando puntos); la que te
+  llega a ti, en «Contactos de propietarios», usa los exactos.
+- **Lógica común:** el bloque «LÓGICA COMÚN» está en `estaticos/demandas-logica.js` y copiado en `euporia-demandas.gs`.
+  `build.py` avisa si no coinciden.
+- **Mapa:** Leaflet 1.9.4 alojado en `estaticos/` y teselas de OpenStreetMap (`SITIO["mapa_teselas"]` y su atribución).
+  La búsqueda de lugares y el municipio/barrio de cada círculo van por el Apps Script a Nominatim: una petición por
+  segundo para toda la web, sin autocompletar, con caché de 6 horas (`AJUSTES.lugares`).
+- **Límites:** `SITIO["demandas"]` (fee, 5 imprescindibles, 3 zonas, 6 círculos, 30 km² por zona, radio 200 m–10 km)
+  y lo mismo en `AJUSTES` del script.
+- **Modo prueba:** sin `demandas_url` y en la versión de pruebas, la web usa la demanda D-000 y el enlace
+  `/se-busca/nueva/?c=D-001-PRUEBA` en el navegador, sin enviar nada. En la web publicada, sin conexión, el tablón sale vacío.
+- **Gestor de leads (CRM):** no comparte script ni hoja. El CRM lee esta hoja cada hora con su archivo `Euporia.gs`
+  (en `Grao/content/crm-leads/`) y copia demandas, propietarios y solicitudes como leads. Un solo sentido: Euporia → CRM.
+- **Pendiente (segunda entrega):** avisos de vigencia a los 45, 75 y 85 días, pausa y renovación automáticas, y sellos.
 
 ## Calculadoras de hipoteca inversa y nuda propiedad
 
