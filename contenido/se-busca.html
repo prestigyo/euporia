@@ -37,7 +37,7 @@ actualizado: 2026-11-29
 
   <p class="note" id="nota-prueba" hidden>Modo prueba: la demanda D-000 es un ejemplo para ver cómo funciona. No corresponde a nadie real.</p>
   <div class="fichas" id="demandas-lista"></div>
-  <div class="vacio" id="vacio-d" hidden><p>Todavía no hay demandas publicadas.</p></div>
+  <div class="vacio" id="vacio-d" hidden><p>Todavía no hay demandas publicadas.</p><a class="btn ghost" href="#pedir-enlace">Crear mi ficha de demanda</a></div>
   <noscript><p class="vacio">Para ver las demandas necesitas activar JavaScript. También puedes escribirnos por WhatsApp.</p></noscript>
 
   <section id="encajan" hidden aria-labelledby="encajan-t">
@@ -46,13 +46,24 @@ actualizado: 2026-11-29
     <div class="fichas"></div>
   </section>
 
-  <div class="aside-band">
+  <section class="two-col pedir-enlace" id="pedir-enlace" aria-labelledby="pedir-t">
     <div>
-      <h2>¿Buscas casa?</h2>
-      <p>Haz primero la calculadora: te dice cuánto puedes pagar por encima del valor de mercado sin ponerte en riesgo. Desde allí nos pides tu enlace para crear la ficha de demanda.</p>
+      <h2 class="section-title" id="pedir-t">¿Buscas casa?</h2>
+      <p class="lead">Crea tu ficha de demanda. Déjanos tu contacto y te enviamos tu enlace personal: en unos diez minutos nos cuentas tus zonas, lo que necesitas de verdad y tu presupuesto. Te llamamos para verificarla y solo entonces se publica, sin tus datos.</p>
+      <p class="note">Antes, si quieres, mira <a class="link" href="/herramientas/dejar-de-buscar/">cuánto puedes pagar por encima del valor de mercado</a> sin ponerte en riesgo. Desde la calculadora también puedes pedir el enlace, con tus números.</p>
     </div>
-    <a class="btn" href="/herramientas/dejar-de-buscar/">¿Cuánto vale dejar de buscar?</a>
-  </div>
+    <form class="form-card" data-solicitud-enlace novalidate>
+      <h3 class="demanda-h" style="margin-top:0">Pedir mi enlace</h3>
+      <div class="form-grid">
+        <label class="campo"><span>Nombre</span><input type="text" name="nombre" autocomplete="name" required maxlength="80"></label>
+        <label class="campo"><span>Teléfono o correo</span><input type="text" name="contacto" autocomplete="email" required maxlength="120"></label>
+        <label class="campo full"><span>¿Dónde buscas? <small>(opcional)</small></span><textarea name="mensaje" maxlength="600" style="min-height:4.5rem"></textarea></label>
+        <label class="check full"><input type="checkbox" name="acepta_privacidad" value="sí" required> <span>Acepto que Euporia use estos datos para enviarme el enlace de mi ficha de demanda. <a class="link" href="/aviso-legal/#demandas">Privacidad</a></span></label>
+        <div class="hp" aria-hidden="true"><label>Web <input type="text" name="web" tabindex="-1" autocomplete="off"></label></div>
+        <div class="full"><button class="btn" type="submit">Pedir mi enlace</button><p class="estado-envio" role="status" aria-live="polite"></p></div>
+      </div>
+    </form>
+  </section>
 
   <h2 class="section-title" style="margin-top:3rem">Preguntas frecuentes</h2>
   <div class="faq">

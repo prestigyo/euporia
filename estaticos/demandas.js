@@ -71,7 +71,7 @@
     const r = await API.demandas();
     if (!r.ok) {
       vacio.hidden = false;
-      vacio.querySelector("p").textContent = r.sinConexion ? "Todavía no hay demandas publicadas. Si buscas casa, pídenos tu enlace desde la calculadora."
+      vacio.querySelector("p").textContent = r.sinConexion ? "Todavía no hay demandas publicadas. Si buscas casa, crea tu ficha de demanda más abajo."
         : "No hemos podido cargar las demandas. Vuelve a intentarlo en unos minutos.";
       return;
     }

@@ -231,20 +231,10 @@
       try { sessionStorage.setItem("euporia_calc_demanda", JSON.stringify(datos)); } catch (e) { /* sin almacenamiento: se rellena en el paso 4 */ }
       location.href = (window.EUPORIA?.base || "") + "/se-busca/nueva/?c=" + encodeURIComponent(codigo) + "#paso-4";
     });
+    // La solicitud la envía demandas-api.js (form[data-solicitud-enlace]); aquí solo se le dejan los números
     const form = document.getElementById("ddb-solicitud");
-    form.addEventListener("submit", async (ev) => {
-      ev.preventDefault();
-      const estado = form.querySelector(".estado-envio");
-      if (!form.checkValidity()) { form.reportValidity(); return; }
-      const fd = Object.fromEntries(new FormData(form));
-      if (fd.web) return;
-      const boton = form.querySelector("button[type=submit]");
-      boton.disabled = true;
-      const r = await window.EuporiaDemandasAPI.solicitarEnlace({ nombre: fd.nombre, contacto: fd.contacto, mensaje: fd.mensaje,
-        acepta_privacidad: fd.acepta_privacidad, calculadora: datos, pagina: location.href });
-      boton.disabled = false;
-      if (r.ok) { form.reset(); estado.textContent = "Recibido. Te escribiremos con tu enlace para crear la ficha de demanda."; }
-      else E().avisoNoEnviado ? E().avisoNoEnviado(estado, r.prototipo ? "prototipo" : "error") : (estado.textContent = "No se ha podido enviar.");
-    });
+    const pasarNumeros = () => { form._calculadora = datos; };
+    sitio.addEventListener("input", () => setTimeout(pasarNumeros, 0));
+    form.addEventListener("submit", pasarNumeros, true);
   });
 })(typeof globalThis !== "undefined" ? globalThis : this);

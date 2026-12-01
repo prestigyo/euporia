@@ -169,4 +169,27 @@
   const api = { modoPrueba: PRUEBA, conectado: !!URL_, comprobar, buscarLugar: seguro(buscarLugar) };
   Object.keys(real).forEach((k) => { api[k] = seguro(base[k]); });
   window.EuporiaDemandasAPI = api;
+
+  /* ---------- «Pedir mi enlace»: el único canal para quien busca casa ----------
+     Cualquier <form data-solicitud-enlace> (en /se-busca/ y en la calculadora) va a la pestaña
+     «Solicitudes de enlace» de la hoja de demandas. Si la página ha dejado números de la calculadora
+     en form._calculadora, se envían con la solicitud. */
+  document.addEventListener("submit", async (ev) => {
+    const form = ev.target.closest && ev.target.closest("form[data-solicitud-enlace]");
+    if (!form) return;
+    ev.preventDefault();
+    const estado = form.querySelector(".estado-envio"), boton = form.querySelector("button[type=submit]");
+    if (!form.checkValidity()) { form.reportValidity(); return; }
+    const fd = Object.fromEntries(new FormData(form));
+    if (fd.web) return;                                            // trampa para bots
+    const texto = boton.textContent;
+    boton.disabled = true; boton.textContent = "Enviando…";
+    const r = await api.solicitarEnlace({ nombre: fd.nombre, contacto: fd.contacto, mensaje: fd.mensaje,
+      acepta_privacidad: fd.acepta_privacidad, calculadora: form._calculadora || null, pagina: location.href });
+    boton.disabled = false; boton.textContent = texto;
+    const E = window.EuporiaComun || {};
+    if (r.ok) { form.reset(); estado.textContent = "Recibido. Te escribiremos con tu enlace personal para crear tu ficha de demanda."; }
+    else if (E.avisoNoEnviado) E.avisoNoEnviado(estado, r.prototipo || r.sinConexion ? "prototipo" : "error");
+    else estado.textContent = "No se ha podido enviar. Vuelve a intentarlo en unos minutos.";
+  });
 })();

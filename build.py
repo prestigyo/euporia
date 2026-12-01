@@ -510,7 +510,7 @@ def dialogo_offmarket() -> str:
       <label class="campo"><span>Eres</span>
         <select name="perfil" required><option value="">Elige uno</option><option>Comprador particular</option><option>Inversor</option><option>Profesional que busca para un cliente</option></select>
       </label>
-      <fieldset class="full form-grid" data-modo="dossier busqueda">
+      <fieldset class="full form-grid" data-modo="dossier">
         <label class="campo"><span>Presupuesto máximo</span><input type="text" name="presupuesto" inputmode="numeric" placeholder="€" required></label>
         <label class="campo"><span>¿Cuándo quieres comprar?</span>
           <select name="plazo" required><option value="">Elige una opción</option><option>Ya</option><option>En los próximos 3 meses</option><option>En 6 meses</option><option>Más adelante</option></select>
@@ -518,10 +518,6 @@ def dialogo_offmarket() -> str:
         <label class="campo full"><span>¿Cómo comprarías?</span>
           <select name="compra" required><option value="">Elige una opción</option><option>Con fondos propios</option><option>Con financiación</option><option>Aún no lo sé</option></select>
         </label>
-      </fieldset>
-      <fieldset class="full form-grid" data-modo="busqueda">
-        <label class="campo full"><span>¿Qué buscas?</span><textarea name="busca" required placeholder="Tipo de inmueble, tamaño, uso…"></textarea></label>
-        <label class="campo full"><span>Zona</span><input type="text" name="zona"></label>
       </fieldset>
       <label class="campo full"><span>Mensaje <small>(opcional)</small></span><textarea name="mensaje" style="min-height:5rem"></textarea></label>
       <fieldset class="full" data-modo="dossier" data-nda>
