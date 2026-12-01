@@ -122,7 +122,7 @@ SITIO = {
 
     # Demandas «Se busca en Valencia» (euporia-demandas.gs, en su propia hoja «Euporia · demandas»).
     # Vacío: en local se ven con la demanda de prueba D-000; en la web publicada, el tablón sale vacío.
-    "demandas_url": "",
+    "demandas_url": "https://script.google.com/macros/s/AKfycbxLKgSiLwK4IlovN1OCssxM57y-Rbbwnn8rtcTwVdtyxdsYhBSidAXgXb2SVoUZDfoH/exec",
     "demandas": {
         # Puesta en contacto entre demandante y propietario (decidido por Ramón el 29-nov-2026)
         "fee_contacto": "152,44 € (IVA incluido)",
