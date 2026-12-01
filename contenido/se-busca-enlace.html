@@ -1,0 +1,24 @@
+---
+ruta: /se-busca/enlace/
+titulo: Crear el enlace de una ficha de demanda
+descripcion: Página privada de Euporia para crear el enlace personal de una ficha de demanda a partir de una solicitud. Se abre solo desde el correo de aviso.
+tono: oscuro
+nav: off-market
+padre: /se-busca/
+miga: Crear enlace
+indexar: no
+js: demandas-logica demandas-api demanda-enlace
+css: demandas
+actualizado: 2026-12-01
+---
+<!--
+  Se abre desde el botón «Crear su enlace» del correo de aviso (?s=ID&f=FIRMA). Sin firma válida no enseña nada.
+  La lógica está en estaticos/demanda-enlace.js; los datos los da euporia-demandas.gs (tipo «crear_enlace»).
+-->
+<div class="wrap demanda-wrap" id="demanda-enlace">
+  <div class="page-head guia-head">
+    <h1>Ficha de demanda</h1>
+    <p class="lead" id="enlace-estado" aria-live="polite">Preparando la ficha…</p>
+  </div>
+  <noscript><p class="vacio">Esta página necesita JavaScript.</p></noscript>
+</div>

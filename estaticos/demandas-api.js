@@ -163,8 +163,11 @@
     encaje: (o) => post(Object.assign({ tipo: "encaje" }, o)),
     encajeVarias: (o) => post(Object.assign({ tipo: "encaje_varias" }, o)),
     contacto: (o) => post(Object.assign({ tipo: "contacto_propietario" }, o)),
-    solicitarEnlace: (o) => post(Object.assign({ tipo: "solicitud_enlace" }, o))
+    solicitarEnlace: (o) => post(Object.assign({ tipo: "solicitud_enlace" }, o)),
+    crearEnlace: (o) => post(Object.assign({ tipo: "crear_enlace" }, o))
   };
+  prueba.crearEnlace = async () => ({ ok: true, codigo: "D-001", enlace: "/se-busca/nueva/?c=D-001-PRUEBA", estado: "enlace enviado",
+    solicitud: { nombre: "Ana Ejemplo", contacto: "600 111 222", esCorreo: false, mensaje: "Benimaclet o Ruzafa", fecha: iso(new Date()), precioMaximo: 304587, margen: 4587 } });
   const base = PRUEBA ? prueba : real;
   const api = { modoPrueba: PRUEBA, conectado: !!URL_, comprobar, buscarLugar: seguro(buscarLugar) };
   Object.keys(real).forEach((k) => { api[k] = seguro(base[k]); });

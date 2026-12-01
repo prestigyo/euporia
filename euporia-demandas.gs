@@ -315,7 +315,6 @@ function doGet(e) {
     }
     if (p.accion === "atributos") return json_({ ok: true, atributos: atributos_() });
     if (p.accion === "buscar") return json_(buscarLugar_(String(p.q || "")));
-    if (p.accion === "crear_enlace") return paginaCrearEnlace_(p);
     return json_({ ok: true });
   } catch (err) {
     console.error(err);
@@ -370,6 +369,7 @@ function doPost(e) {
       case "encaje_varias": return json_(encajeVarias_(d));
       case "contacto_propietario": return json_(contactoPropietario_(d));
       case "solicitud_enlace": return json_(solicitudEnlace_(d));
+      case "crear_enlace": return json_(crearEnlace_(d));
       default: return json_({ ok: false, error: "tipo desconocido" });
     }
   } catch (err) {
@@ -613,8 +613,9 @@ function solicitudEnlace_(d) {
 }
 
 /* ---------- «Crear su enlace» desde el correo ----------
-   El botón del correo abre esta página (en el propio Apps Script, con el diseño de Euporia). Va firmado con una clave
-   secreta del script, así que solo funciona desde tu correo: nadie puede crear demandas probando direcciones. */
+   El botón del correo abre euporia.es/se-busca/enlace/?s=ID&f=FIRMA, una página de la web con su diseño.
+   Esa página llama aquí (tipo «crear_enlace»). Va firmado con una clave secreta del script: solo funciona
+   desde tu correo, y nadie puede crear demandas ni ver solicitudes probando direcciones. */
 function firma_(texto) {
   const props = PropertiesService.getScriptProperties();
   let secreto = props.getProperty("FIRMA");
@@ -622,76 +623,34 @@ function firma_(texto) {
   return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(String(texto), secreto)).slice(0, 22);
 }
 function urlCrearEnlace_(id) {
-  return ScriptApp.getService().getUrl() + "?accion=crear_enlace&s=" + encodeURIComponent(id) + "&f=" + firma_("s:" + id);
+  return AJUSTES.web + "/se-busca/enlace/?s=" + encodeURIComponent(id) + "&f=" + firma_("s:" + id);
 }
 
-function paginaCrearEnlace_(p) {
-  const id = String(p.s || "");
-  if (!id || p.f !== firma_("s:" + id)) return paginaEuporia_("Enlace no válido", "<p>Este botón no es válido. Ábrelo desde el correo de aviso.</p>");
+/** Crea (una sola vez) la demanda de una solicitud y devuelve lo que enseña la página /se-busca/enlace/. */
+function crearEnlace_(d) {
+  const id = String(d.s || "");
+  if (!id || String(d.f || "") !== firma_("s:" + id)) return { ok: false, error: "firma" };
   const hoja = hoja_(HOJAS.solicitudes), t = tabla_(hoja);
+  if (t.col("id") < 0) return { ok: false, error: "no_encontrada" };
   const i = t.filas.findIndex((f) => String(f[t.col("id")]) === id);
-  if (i < 0) return paginaEuporia_("No encuentro la solicitud", "<p>Puede que se haya borrado de la pestaña Solicitudes de enlace.</p>");
+  if (i < 0) return { ok: false, error: "no_encontrada" };
   const s = objeto_(t, t.filas[i]);
-  let codigo = String(s.demanda_creada || ""), enlace = "", aviso = "";
+  const contacto = String(s.contacto || "").trim(), esCorreo = /@/.test(contacto);
+  let codigo = String(s.demanda_creada || ""), enlace = "", estado = "enlace enviado";
   if (codigo) {
     const dem = tabla_(hoja_(HOJAS.demandas)), fila = dem.filas.map((f) => objeto_(dem, f)).find((x) => x.codigo === codigo);
-    if (fila && fila.estado === "enlace enviado") enlace = enlaceNueva_(codigo, fila.clave_enlace);
-    else aviso = fila ? "Esta persona ya rellenó su demanda " + codigo + " (estado: " + fila.estado + ")." : "La demanda " + codigo + " ya no está en la hoja.";
+    if (!fila) estado = "borrada";
+    else { estado = fila.estado; if (fila.estado === "enlace enviado") enlace = enlaceNueva_(codigo, fila.clave_enlace); }
   } else {
-    const contacto = String(s.contacto || "").trim(), esCorreo = /@/.test(contacto);
-    const d = crearDemanda_("solicitud web", { nombre: s.nombre, telefono: esCorreo ? "" : contacto, correo: esCorreo ? contacto : "",
+    const nueva = crearDemanda_("solicitud web", { nombre: s.nombre, telefono: esCorreo ? "" : contacto, correo: esCorreo ? contacto : "",
       notas_internas: s.mensaje ? "Dónde busca (al pedir el enlace): " + s.mensaje : "" });
-    codigo = d.codigo; enlace = d.enlace;
+    codigo = nueva.codigo; enlace = nueva.enlace;
     poner_(hoja, i + 2, t, { demanda_creada: codigo, estado: "enlace creado" });
   }
-  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const contacto = String(s.contacto || "").trim(), esCorreo = /@/.test(contacto);
-  let tel = contacto.replace(/\D/g, ""); if (tel.length === 9) tel = "34" + tel;
-  const nombre = String(s.nombre || "").split(/\s+/)[0];
   const calc = leerJSON_(s.calculadora, null);
-  const mensaje = "Hola " + nombre + ", te escribo de Euporia. Aquí tienes tu enlace para crear tu ficha de demanda: " + enlace +
-    "\nSon unos diez minutos y se guarda al pasar de paso. Cuando la envíes, te llamamos para verificarla.";
-  const datos = "<dl class=\"datos\">" +
-    "<div><dt>Nombre</dt><dd>" + esc(s.nombre) + "</dd></div><div><dt>Contacto</dt><dd>" + esc(contacto) + "</dd></div>" +
-    (s.mensaje ? "<div class=\"ancho\"><dt>Dónde busca</dt><dd>" + esc(s.mensaje) + "</dd></div>" : "") +
-    (calc && calc.precio_maximo ? "<div class=\"ancho\"><dt>Calculadora</dt><dd>Precio máximo " + esc(Number(calc.precio_maximo).toLocaleString("es-ES")) +
-      " € · margen sobre la tasación " + esc(Number(calc.margen_tasacion).toLocaleString("es-ES")) + " €</dd></div>" : "") +
-    "<div><dt>Pidió el enlace</dt><dd>" + esc(fechaISO_(s.fecha).split("-").reverse().join("/")) + "</dd></div></dl>";
-  const acciones = enlace ? "<p class=\"ref\">" + esc(codigo) + "</p>" +
-    "<p>Su ficha de demanda está creada, con su nombre y contacto ya puestos. Elige cómo seguir:</p>" +
-    "<div class=\"botones\"><a class=\"btn\" target=\"_blank\" href=\"" + esc(enlace) + "\">Rellenar el formulario ahora</a>" +
-    (tel.length >= 11 && !esCorreo ? "<a class=\"btn ghost\" target=\"_blank\" href=\"https://wa.me/" + tel + "?text=" + encodeURIComponent(mensaje) + "\">Enviar por WhatsApp</a>" : "") +
-    (esCorreo ? "<a class=\"btn ghost\" target=\"_blank\" href=\"mailto:" + esc(contacto) + "?subject=" + encodeURIComponent("Tu ficha de demanda · Euporia") +
-      "&body=" + encodeURIComponent(mensaje) + "\">Enviar por correo</a>" : "") +
-    "<button class=\"btn ghost\" type=\"button\" onclick=\"var i=document.getElementById('u');i.select();document.execCommand('copy');this.textContent='Copiado'\">Copiar enlace</button></div>" +
-    "<input id=\"u\" readonly value=\"" + esc(enlace) + "\" onclick=\"this.select()\">" +
-    "<p class=\"nota\">«Rellenar el formulario ahora» sirve si la estás atendiendo por teléfono. Si se lo envías, lo rellena ella desde su móvil.</p>"
-    : "<p class=\"nota\">" + esc(aviso) + "</p>";
-  return paginaEuporia_("Ficha de demanda para " + nombre, datos + acciones);
-}
-
-/** Página con el aspecto de euporia.es (tono oscuro del ala off-market). */
-function paginaEuporia_(titulo, cuerpo) {
-  const html = "<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>Euporia</title>" +
-    "<link href=\"https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Jost:wght@400;500&display=swap\" rel=\"stylesheet\">" +
-    "<style>" +
-    ":root{--bg:#141210;--bg2:#1d1a16;--fg:#f0e8d4;--soft:#bdb4a0;--gold:#c9a84c;--line:rgba(201,168,76,.38)}" +
-    "*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:400 17px/1.6 Jost,system-ui,sans-serif}" +
-    "header{border-bottom:1px solid var(--line);padding:16px 20px}header b{font:600 26px Cormorant Garamond,Georgia,serif}" +
-    "main{max-width:640px;margin:0 auto;padding:28px 20px 60px}h1{font:500 clamp(30px,6vw,42px)/1.1 Cormorant Garamond,Georgia,serif;margin:0 0 18px}" +
-    ".ref{font:500 28px Cormorant Garamond,Georgia,serif;color:var(--gold);margin:22px 0 4px}" +
-    ".datos{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px;margin:0;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}" +
-    ".datos .ancho{grid-column:1/-1}dt{font-size:13px;color:var(--soft)}dd{margin:0}" +
-    ".botones{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}" +
-    ".btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 20px;border:1px solid var(--gold);border-radius:3px;" +
-    "background:var(--gold);color:var(--bg);font:500 15px Jost,sans-serif;text-decoration:none;cursor:pointer}" +
-    ".btn.ghost{background:transparent;color:var(--fg);border-color:var(--line)}" +
-    "input{width:100%;min-height:44px;padding:8px 10px;background:var(--bg2);color:var(--fg);border:1px solid var(--line);border-radius:3px;font:14px monospace}" +
-    ".nota{font-size:14px;color:var(--soft);border-left:2px solid var(--gold);padding-left:12px;margin-top:18px}" +
-    "@media(max-width:520px){.datos{grid-template-columns:1fr}.btn{width:100%}}" +
-    "</style></head><body><header><b>Euporia</b></header><main><h1>" + String(titulo).replace(/[<>&]/g, "") + "</h1>" + cuerpo + "</main></body></html>";
-  return HtmlService.createHtmlOutput(html).setTitle("Euporia · ficha de demanda")
-    .addMetaTag("viewport", "width=device-width, initial-scale=1");
+  return { ok: true, codigo: codigo, enlace: enlace, estado: estado,
+    solicitud: { nombre: String(s.nombre || ""), contacto: contacto, esCorreo: esCorreo, mensaje: String(s.mensaje || ""), fecha: fechaISO_(s.fecha),
+      precioMaximo: calc && calc.precio_maximo ? Number(calc.precio_maximo) : null, margen: calc && calc.margen_tasacion != null ? Number(calc.margen_tasacion) : null } };
 }
 
 function asegurarColumna_(hoja, nombre) {
@@ -753,17 +712,15 @@ function lugarDe_(lat, lon) {
 /* =====================================================================
    Correos
    ===================================================================== */
-/** Aviso para ti. boton (opcional): { texto, url } → botón principal; la hoja queda como enlace secundario. */
+/** Aviso para ti. Nunca lleva enlace a la hoja: como mucho un botón (boton: { texto, url }) a una página de euporia.es. */
 function avisar_(asunto, html, boton) {
   const destino = AJUSTES.avisarA === "yo" ? Session.getEffectiveUser().getEmail() : AJUSTES.avisarA;
   if (!destino) return;
-  const url = SpreadsheetApp.getActiveSpreadsheet().getUrl();
-  const principal = boton ? "<p style=\"margin:22px 0\"><a href=\"" + boton.url + "\" style=\"display:inline-block;background:#c9a84c;color:#141210;" +
+  const principal = boton ? "<p style=\"margin:22px 0 4px\"><a href=\"" + boton.url + "\" style=\"display:inline-block;background:#c9a84c;color:#141210;" +
     "padding:12px 22px;border-radius:3px;text-decoration:none;font-weight:bold\">" + boton.texto + "</a></p>" : "";
   MailApp.sendEmail({ to: destino, subject: asunto,
-    body: html.replace(/<[^>]+>/g, "") + "\n" + (boton ? boton.texto + ": " + boton.url + "\n" : "") + "Hoja: " + url,
-    htmlBody: plantilla_(asunto.replace("Euporia · ", ""), "<p>" + html + "</p>" + principal +
-      "<p><a href=\"" + url + "\" style=\"color:#2f5d7c\">Abrir la hoja</a></p>") });
+    body: html.replace(/<[^>]+>/g, "") + (boton ? "\n\n" + boton.texto + ": " + boton.url : ""),
+    htmlBody: plantilla_(asunto.replace("Euporia · ", ""), "<p>" + html + "</p>" + principal) });
 }
 
 function correoDemandante_(x, codigo, token) {
