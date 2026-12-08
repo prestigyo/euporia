@@ -10,6 +10,8 @@
    a su pared, se arrastran por ella y la siguen al moverla o girarla.
    Una estancia en forma de L se escribe con su largo y su ancho totales y con el
    trozo que le falta en una esquina para ser un rectángulo (recorte).
+   Cuando las estancias interiores están juntas, se acota cuánto mide la casa de punta
+   a punta (totales): no cuenta los exteriores ni el grosor de los muros de fuera.
    Sin medidas escritas se enseña un ejemplo (EJEMPLO), que se puede abrir y
    tocar; no se guarda ni se mide, y al salir vuelve lo de la persona.
    NO es un plano: las posiciones son aproximadas y no dibuja el grosor real de los muros
@@ -68,6 +70,10 @@
    - Encaje en el rincón: C.encajar({ x: 3.17, y: 0.05, largo: 1.9, ancho: 1.4 }, [ele], { tabique: 0.10, umbral: 0.2 }) → x 3.1, y 0.
    - C.moverHueco(ele, puerta, 4, 1.4) → lado 4 (la pared del rincón que mira arriba), pos 3.6.
    - Giro: una L tiene cuatro posiciones. Girada cuatro veces vuelve a ser la misma; girada dos, la esquina pasa de 1 a 3 y sus huecos, a la pared opuesta.
+
+   Casos de prueba de las medidas totales (salón 5×4 en (0, 0) y cocina 3×2,5 en (5.1, 0)):
+   - C.totales([salón, cocina]) → { x: 0, y: 0, w: 8.1, h: 4, exterior: false }. Con una terraza 5×1,3 en (0, -1.4), lo mismo y exterior: true.
+   - Con la cocina en (5.5, 0) están separadas (más de JUNTAS) → null. Con una sola estancia interior → null.
    ===================================================================== */
 (() => {
   "use strict";
@@ -111,6 +117,7 @@
   const TABIQUES = [0, 0.05, 0.10, 0.15], TABIQUE = 0.10; // separación entre estancias, en metros
   const PASO = 0.05;                                      // las posiciones se redondean a 5 cm
   const HUECO = 0.5;                                      // separación al colocar automáticamente
+  const JUNTAS = 0.4;                                     // hasta esta separación, dos estancias están juntas (cabe un muro de carga); menor que HUECO
   const TOLERANCIA = 0.01;                                // hasta 1 cm no se considera que se pisan
   const mm = (n) => Math.round(n * 1000) / 1000 || 0;     // quita los restos de los decimales (y el -0)
   const alPaso = (n) => mm(Math.round(n / PASO) * PASO);
@@ -250,6 +257,21 @@
     return r;
   }
 
+  // Cuánto miden de punta a punta las estancias interiores, o null si hay menos de dos o no están todas juntas:
+  // con alguna suelta, la cifra no diría nada. Un patio o una terraza pueden unir dos partes, pero no se miden
+  function totales(estancias) {
+    const l = estancias.filter((e) => visible(e) && puesta(e)), fuera = (e) => EXTERIOR.test(e.nombre || ""), dentro = l.filter((e) => !fuera(e));
+    if (dentro.length < 2) return null;
+    const juntas = (a, b) => partes(a).some((p) => partes(b).some((q) => Math.hypot(
+      Math.max(0, a.x + p.x - b.x - q.x - q.w, b.x + q.x - a.x - p.x - p.w),
+      Math.max(0, a.y + p.y - b.y - q.y - q.h, b.y + q.y - a.y - p.y - p.h)) <= JUNTAS + 1e-9));
+    const grupo = new Set([dentro[0]]);
+    grupo.forEach((a) => l.forEach((b) => { if (!grupo.has(b) && juntas(a, b)) grupo.add(b); })); // recorre también las que se van añadiendo
+    if (!dentro.every((e) => grupo.has(e))) return null;
+    const x = Math.min(...dentro.map((e) => e.x)), y = Math.min(...dentro.map((e) => e.y));
+    return { x, y, w: mm(Math.max(...dentro.map((e) => e.x + ocupa(e).w)) - x), h: mm(Math.max(...dentro.map((e) => e.y + ocupa(e).h)) - y), exterior: l.some(fuera) };
+  }
+
   // Gira 90° sobre el centro y vuelve a la cuadrícula de 5 cm. Los empates se redondean al revés a la vuelta,
   // para que girar dos veces deje la estancia donde estaba. Un rectángulo tiene dos posiciones; una L, cuatro: al volver
   // de 90 a 0 se da la vuelta a la esquina que falta y a sus puertas y ventanas
@@ -321,7 +343,7 @@
     });
     return mejor.h;
   }
-  window.EuporiaCroquis = { calcular, medida, migrar, colocarInicial, encajar, solapes, girar, huecoEnMuro, moverHueco, fondoHueco, huecoNuevo };
+  window.EuporiaCroquis = { calcular, medida, migrar, colocarInicial, encajar, solapes, totales, girar, huecoEnMuro, moverHueco, fondoHueco, huecoNuevo };
   if (!form || !salida) return;
 
   /* ---------- Utilidades ---------- */
@@ -482,6 +504,22 @@
     return { cabe, svg: `<g transform="translate(${mm(e.x + p.x + p.w / 2)} ${mm(e.y + p.y + p.h / 2)}) scale(${1 / escala})">${t}</g>` };
   }
   const barraEscala = (x, y, escala) => `<g class="cq-metro" transform="translate(${x} ${y}) scale(${1 / escala})"><path d="M0 -4V4M0 0H${escala}M${escala} -4V4"/><text x="${escala + 8}" y="4" font-size="12">1 metro</text></g>`;
+  // Hueco que hay que dejar alrededor para las puertas que abren hacia fuera
+  const bordeDe = (piezas) => Math.max(0.2, ...piezas.flatMap((e) => (e.huecos || []).filter((h) => h.abre === "fuera").map((h) => h.ancho + PARED)));
+  // Medidas totales: una cota encima del dibujo y otra a su izquierda. Ocupan COTA píxeles a partir del borde
+  const COTA = 28;
+  function cotas(piezas, escala) {
+    const t = totales(piezas);
+    if (!t) return "";
+    const l = limites(piezas), sep = bordeDe(piezas) + 8 / escala;
+    const una = (x, y, largo, giro) => { const a = largo * escala; return `<g class="cq-cota" transform="translate(${mm(x)} ${mm(y)}) scale(${1 / escala})${giro}"><path d="M0 -5V5M0 0H${a}M${a} -5V5"/><text x="${a / 2}" y="-6" font-size="14" class="cq-tn">${dec(largo)} m</text></g>`; };
+    return una(t.x, l.y - sep, t.w, "") + una(l.x - sep, t.y + t.h, t.h, " rotate(-90)");
+  }
+  const SIN_MUROS = (t) => "sin contar los muros de fuera" + (t.exterior ? " ni las zonas exteriores" : "");
+  function fraseTotales(piezas) {
+    const t = totales(piezas);
+    return t ? `De punta a punta: ${dec(t.w)} × ${dec(t.h)} m, ${SIN_MUROS(t)}.` : "";
+  }
   const leyenda = (piezas) => piezas.map((e) => `<li><b>${e.n}</b> ${esc(e.nombre)} · ${medidas(e)}</li>`).join("");
 
   // Puerta (hoja y arco) o ventana (marco y cristal). Si detrás hay otra estancia, abre también su pared
@@ -503,18 +541,18 @@
 
   // Para la hoja impresa y el ejemplo: sin cuadrícula ni selección
   function dibujoColocado(piezas, altoMax) {
-    const haciaFuera = piezas.flatMap((e) => (e.huecos || []).filter((h) => h.abre === "fuera").map((h) => h.ancho + PARED));
-    const l = limites(piezas), borde = Math.max(0.2, ...haciaFuera), escala = Math.min(680 / (l.w + borde * 2), (altoMax || 500) / (l.h + borde * 2), 110);
+    const l = limites(piezas), borde = bordeDe(piezas), sitio = totales(piezas) ? COTA : 0;
+    const escala = Math.min((680 - sitio) / (l.w + borde * 2), ((altoMax || 500) - sitio) / (l.h + borde * 2), 110), cota = sitio / escala;
     const pie = 30 / escala, sinSitio = [];
     const dentro = piezas.map((e) => {
       const r = rotulo(e, escala);
       if (!r.cabe) sinSitio.push(e);
       return `<path d="${contorno(e, e.x, e.y)}" class="cq-p${e.exterior ? " ext" : ""}"/>${r.svg}`;
     }).join("") + piezas.map((e) => (e.huecos || []).map((h) => dibujoHueco(e, h, piezas, escala)).join("")).join("");
-    const w = Math.max(l.w + borde * 2, 1 + 80 / escala), h = l.h + borde * 2 + pie;
+    const w = Math.max(l.w + borde * 2, 1 + 80 / escala) + cota, h = l.h + borde * 2 + pie + cota;
     // Debajo, las que no han cabido y la cuenta de las que tienen forma de L, que no sale de multiplicar largo por ancho
     const notas = leyenda(sinSitio.filter((e) => !e.recorte)) + piezas.filter((e) => e.recorte).map((e) => `<li>${sinSitio.includes(e) ? `<b>${e.n}</b> ` : ""}${esc(e.nombre)} · ${cuenta(e)}</li>`).join("");
-    return `<svg class="cq-mapa" viewBox="${mm(l.x - borde)} ${mm(l.y - borde)} ${mm(w)} ${mm(h)}" style="width:${Math.round(w * escala)}px" role="img" aria-label="Croquis con las estancias colocadas">${dentro}${
+    return `<svg class="cq-mapa" viewBox="${mm(l.x - borde - cota)} ${mm(l.y - borde - cota)} ${mm(w)} ${mm(h)}" style="width:${Math.round(w * escala)}px" role="img" aria-label="Croquis con las estancias colocadas">${dentro}${cotas(piezas, escala)}${
       barraEscala(l.x, mm(l.y + l.h + borde + pie / 2), escala)}</svg>${notas ? `<ul class="cq-leyenda">${notas}</ul>` : ""}`;
   }
 
@@ -542,10 +580,11 @@
           <div data-botones-hueco hidden><label>Ancho <input type="text" inputmode="decimal" autocomplete="off" data-ancho-hueco aria-label="Ancho en metros"> m</label><button class="btn ghost" type="button" data-apertura aria-label="Cambiar hacia dónde abre">Apertura</button><button class="btn ghost" type="button" data-quitar-hueco>Quitar</button></div></div>
         <div class="cq-plano" data-plano><svg class="cq-mapa" role="application" aria-label="Distribución de la vivienda. Pasa de una estancia a otra con el tabulador">
           <defs><pattern id="cq-rayas" patternUnits="userSpaceOnUse" width="8" height="8"><path d="M-2 2L2 -2M0 8L8 0M6 10L10 6"/></pattern></defs>
-          <path class="cq-c05"/><path class="cq-c1"/><g data-piezas></g><g data-huecos></g><g data-guias></g><g data-escala></g></svg></div>
+          <path class="cq-c05"/><path class="cq-c1"/><g data-cotas></g><g data-piezas></g><g data-huecos></g><g data-guias></g><g data-escala></g></svg></div>
         <div class="cq-zoom"><button class="btn ghost" type="button" data-zoom="0.8" aria-label="Alejar">−</button><button class="btn ghost" type="button" data-zoom="1.25" aria-label="Acercar">+</button><button class="btn ghost" type="button" data-ajustar>Ajustar</button><button class="btn ghost" type="button" data-ampliar>Ampliar</button></div>
         <ul class="cq-leyenda" data-leyenda hidden></ul>
         <div class="cq-solapes" data-solapes aria-live="polite"></div>
+        <p class="cq-totales" data-totales hidden></p>
         <div class="cq-ajustes">
           <label class="campo"><span>Separación entre estancias (tabique)</span><select data-tabique>${
             TABIQUES.map((t) => `<option value="${t}">${Math.round(t * 100)} cm</option>`).join("")}</select><small>Puedes medir el grosor del tabique en el marco de una puerta.</small></label>
@@ -744,10 +783,16 @@
       const a = g.desde - 0.4, b = g.hasta + 0.4;
       return `<path class="cq-guia" d="${g.eje === "x" ? `M${g.pos} ${a}V${b}` : `M${a} ${g.pos}H${b}`}"/>`;
     }).join("");
+    $("cotas").innerHTML = cotas(piezas, cam.e);
     $("escala").innerHTML = barraEscala(cam.x + 12 / cam.e, cam.y + (cam.h - 14) / cam.e, cam.e);
     poner($("leyenda"), leyenda(sinSitio));
     $("leyenda").hidden = !sinSitio.length;
-    if (!gesto) poner($("solapes"), avisoSolapes(pisan)); // mientras se arrastra, solo el rayado
+    if (!gesto) {                                         // mientras se arrastra, solo el rayado y las cotas
+      const varias = piezas.filter((e) => !e.exterior).length > 1;
+      poner($("solapes"), avisoSolapes(pisan));
+      $("totales").hidden = !varias;
+      $("totales").textContent = !varias ? "" : fraseTotales(piezas) || "Junta todas las estancias interiores para ver cuánto mide la casa de punta a punta.";
+    }
     const s = elegida && pieza(elegida), h = hueco(s, huecoElegido), campo = $("ancho-hueco");
     $("elegida").textContent = h ? `${h.tipo === "puerta" ? "Puerta" : "Ventana"} · ${s.nombre}` : s ? `${s.nombre} · ${dec(s.largo)} × ${dec(s.ancho)} m${s.recorte ? " en L" : ""}`
       : "Arrastra cada estancia a su sitio. Tócala para girarla o ponerle puertas y ventanas.";
@@ -1012,12 +1057,14 @@
   const texto = (c) => ["*Croquis de mi casa*", "Hecho con la herramienta de Euporia",
     c.est.map((e) => `- ${e.nombre}: ${cuenta(e)}`).join("\n"),
     (c.exterior ? `Interior: ${m2(c.interior)}\nExterior: ${m2(c.exterior)}\n` : "") + `*Total medido: ${m2(c.total)}*`,
-    "Es un croquis de medidas, no un plano."].join("\n\n");
+    colocado() ? fraseTotales(piezas) : "",
+    "Es un croquis de medidas, no un plano."].filter(Boolean).join("\n\n");
 
   function hoja(c) {
     const fecha = new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
     return `<header class="cq-h-cab"><p class="cq-h-marca">Euporia</p><h2>Croquis de la vivienda por estancias</h2><p>${esc(fecha)} · ${c.est.length} ${c.est.length === 1 ? "estancia" : "estancias"} · ${m2(c.total)} medidos</p></header>
       ${colocado() ? dibujoColocado(piezas) : dibujo(c.est)}
+      ${colocado() && fraseTotales(piezas) ? `<p class="cq-totales">${fraseTotales(piezas)}</p>` : ""}
       ${tabla(c)}
       <p class="cq-h-nota">${colocado() ? AVISO_COLOCADO : AVISO}</p>
       <p class="cq-h-nota">Hecho con la herramienta de croquis de Euporia: ${esc(location.origin + location.pathname)}</p>`;
@@ -1033,14 +1080,17 @@
     const x = x0 + (680 - ancho) / 2, base = new DOMMatrix([k, 0, 0, k, x - vb[0] * k, y0 - vb[1] * k]);
     el.querySelectorAll("path, line, text").forEach((q) => {
       const n = (a) => Number(q.getAttribute(a)) || 0, es = (c) => q.classList.contains(c);
-      const t = /translate\(([^ ]+) ([^)]+)\) scale\(([^)]+)\)/.exec(q.parentNode.getAttribute("transform") || "");
-      const m = t ? base.multiply(new DOMMatrix([+t[3], 0, 0, +t[3], +t[1], +t[2]])) : base;
+      const t = /translate\(([^ ]+) ([^)]+)\) scale\(([^)]+)\)(?: rotate\(([^)]+)\))?/.exec(q.parentNode.getAttribute("transform") || "");
+      const m = t ? base.multiply(new DOMMatrix([+t[3], 0, 0, +t[3], +t[1], +t[2]]).rotate(Number(t[4]) || 0)) : base, cota = !!q.closest(".cq-cota");
       if (q.tagName === "text") {
-        const px = (n("font-size") || letra * (es("cq-tm") ? 0.85 : 1)) * m.a, pos = m.transformPoint({ x: n("x"), y: n("y") });
+        const px = (n("font-size") || letra * (es("cq-tm") ? 0.85 : 1)) * Math.hypot(m.a, m.b), pos = m.transformPoint({ x: n("x"), y: n("y") });
         ctx.font = `${es("cq-tn") ? 500 : 400} ${px}px ${color.sans}`;
         ctx.fillStyle = es("cq-tn") ? color.tinta : color.suave;
         ctx.textAlign = q.closest(".cq-metro, .cq-esc") ? "left" : "center";
-        ctx.fillText(q.textContent, pos.x, pos.y);
+        ctx.save();
+        ctx.translate(pos.x, pos.y); ctx.rotate(Math.atan2(m.b, m.a));
+        ctx.fillText(q.textContent, 0, 0);
+        ctx.restore();
         return;
       }
       const suelto = new Path2D(q.tagName === "path" ? q.getAttribute("d") : undefined), camino = new Path2D();
@@ -1049,8 +1099,8 @@
       if (es("cq-tapa")) { ctx.fillStyle = color.papel; ctx.fill(camino); return; }
       if ((es("cq-p") || es("cq-r")) && !es("ext")) { ctx.globalAlpha = 0.1; ctx.fillStyle = color.acento; ctx.fill(camino); ctx.globalAlpha = 1; }
       ctx.setLineDash(es("ext") ? [6, 4] : []);
-      ctx.lineWidth = es("cq-arco") ? 1 : 1.5;
-      ctx.strokeStyle = es("cq-arco") ? color.suave : color.tinta;
+      ctx.lineWidth = es("cq-arco") || cota ? 1 : 1.5;
+      ctx.strokeStyle = es("cq-arco") || cota ? color.suave : color.tinta;
       ctx.stroke(camino);
     });
     ctx.setLineDash([]);
@@ -1077,6 +1127,8 @@
         x += w + 22;
       });
       if (d.leyenda.length) y += 32;
+      const total = colocado() && fraseTotales(piezas);
+      if (total) { linea(total, 15, y, { color: color.tinta }); y += 30; }
       linea(colocado() ? "Distribución aproximada. Es un croquis de medidas, no un plano." : "Estancias a la misma escala, no en su sitio. Es un croquis de medidas, no un plano.", 14, y, {});
       linea("Hecho con la herramienta de croquis de euporia.es", 14, y + 21, {});
       return y + 42;

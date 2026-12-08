@@ -892,6 +892,11 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-metro { pointer-events: none; }
 .cq-metro path { fill: none; stroke: var(--fg); stroke-width: 1.5px; }
 .cq-mapa .cq-metro text { text-anchor: start; fill: var(--fg-soft); }
+/* Medidas totales: cotas del dibujo y frase */
+.cq-cota { pointer-events: none; }
+.cq-cota path { fill: none; stroke: var(--fg-soft); stroke-width: 1px; }
+.cq-totales { margin: .8rem 0 0; font-size: .92rem; line-height: 1.45; }
+.cq-ampliado .cq-totales { display: none; }
 .cq-zoom { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
 .cq-leyenda { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; margin: .7rem 0 0; padding: 0; list-style: none; font-size: .88rem; overflow-wrap: anywhere; }
 .cq-leyenda b { font-weight: 500; color: var(--accent); }
@@ -931,6 +936,7 @@ html.cq-quieta, html.cq-quieta body { overflow: hidden; }
   #cq-hoja .cq-h-cab p { margin: 0; color: #555; }
   #cq-hoja .cq-h-marca { font: italic 500 12pt var(--serif); color: #7a5c0e; }
   html.cq-quieta, html.cq-quieta body { overflow: visible; }
+  #cq-hoja .cq-totales { margin-bottom: 1rem; }
   #cq-hoja .cq-svg { max-height: 150mm; margin-bottom: 1rem; }
   #cq-hoja .cq-mapa { height: auto; margin: 0 auto 1rem; break-inside: avoid; }
   #cq-hoja .cq-leyenda { margin: 0 0 1rem; font-size: 10pt; }
