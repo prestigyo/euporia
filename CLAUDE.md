@@ -47,6 +47,7 @@ Todas hacen las cuentas en el navegador. Estilos con las clases `.calc*` de `est
 | `/valorar-visita/` | `valorar-visita.html` | `visita.js` | Para compradores, durante la visita; ajuste máx. ±15 % |
 | `/valorar-mi-casa/` | `valorar-mi-casa.html` | `conceptual.js` | Para propietarios: valor sin metros (ver abajo) |
 | `/documentos/planos-de-la-vivienda/croquis/` | `documentos-planos-croquis.html` | `croquis.js` | Croquis de medidas por estancias; no es un plano y lo dice |
+| `/documentos/valor-de-referencia/calculadora/` | `documentos-valor-de-referencia-calculadora.html` | `valor-referencia.js` | ITP sobre el mayor entre precio y valor de referencia; tipos de la Comunidad Valenciana en `TIPO_CV` |
 | `/documentos/para-vender/` | `documentos-para-vender.html` | `documentos-venta.js` | Documentos para vender según el caso; cada dato con su fuente en la página |
 | `/vender-sin-publicar/preparar-ficha/` | `vender-preparar-ficha.html` | `ficha.js` | Ficha ciega off-market, cinco niveles |
 | `/herramientas/dejar-de-buscar/` | `herramientas-dejar-de-buscar.html` | `dejar-de-buscar.js` | Precio máximo sobre la tasación; también es el paso 4 de la ficha de demanda |

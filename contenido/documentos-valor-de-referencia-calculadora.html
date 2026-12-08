@@ -1,0 +1,84 @@
+---
+ruta: /documentos/valor-de-referencia/calculadora/
+titulo: ITP y valor de referencia: calcula lo que pagas
+descripcion: Calcula si el impuesto de la compra se paga sobre el precio o sobre el valor de referencia del Catastro, cuánto es y qué cambia si vendes, heredas o te donan.
+tono: claro
+padre: /documentos/valor-de-referencia/
+miga: Calculadora
+aplicacion: si
+actualizado: 2026-12-08
+js: valor-referencia
+---
+<!--
+  Herramienta en estaticos/valor-referencia.js (se monta en #vr-form). Usa las clases .calc*, .vc-op y .dv-q de estilos.css.
+  No guarda ni envía nada. Si cambias un tipo o una regla del script, actualiza este texto,
+  las preguntas frecuentes (salen en el Schema) y las fuentes.
+-->
+<div class="wrap">
+  <div class="page-head guia-head">
+    <h1 style="max-width:24ch">¿Pagarás por el precio o por el valor de referencia?</h1>
+    <p class="lead">Al comprar una vivienda usada, el impuesto se paga sobre el precio o sobre el valor de referencia del Catastro, el que sea mayor. Escribe las dos cifras y te decimos cuál cuenta y cuánto pagarás.</p>
+    <p class="lead">No hace falta dejar tus datos.</p>
+
+    <details class="mas-info" id="como-se-calcula">
+      <summary>Cómo se calcula y qué no calcula</summary>
+      <div class="mas-info-texto">
+        <h2>La regla</h2>
+        <ul>
+          <li><strong>Compra de vivienda usada:</strong> el impuesto de transmisiones patrimoniales (ITP) se calcula sobre el mayor de tres valores: el valor de referencia, el precio de la escritura y el que declares.</li>
+          <li><strong>Herencia o donación:</strong> el impuesto de sucesiones y donaciones se calcula, como mínimo, sobre el valor de referencia a la fecha del fallecimiento o de la donación. Si declaráis más, se toma vuestro valor.</li>
+          <li><strong>Venta:</strong> al vendedor el valor de referencia no le cambia el IRPF ni la plusvalía municipal. Sí le importa al comprador, y eso pesa en la negociación.</li>
+        </ul>
+
+        <h2>Los tipos que usa</h2>
+        <p>En la Comunidad Valenciana, el ITP de la vivienda usada es del 9 % desde el 1 de junio de 2026, y del 11 % si el valor pasa de un millón de euros (sobre todo el valor, no solo sobre lo que pasa del millón). Si te corresponde un tipo reducido o compras en otra comunidad, elige «Otro» y escribe tu porcentaje.</p>
+
+        <h2>Qué no calcula</h2>
+        <ul>
+          <li><strong>Si tienes derecho a un tipo reducido:</strong> tiene requisitos de edad, de renta o de familia. Confírmalo con el notario o tu asesor.</li>
+          <li><strong>La vivienda nueva,</strong> que paga IVA en lugar de ITP.</li>
+          <li><strong>El impuesto de sucesiones o donaciones:</strong> depende del parentesco, de las reducciones y de la comunidad autónoma. La herramienta te dice sobre qué valor se calcula, no cuánto es.</li>
+          <li><strong>Notaría, registro y gestoría,</strong> que se suman aparte.</li>
+        </ul>
+        <p>Las cuentas se hacen en tu dispositivo y no se guardan ni se envían.</p>
+
+        <p class="fuentes"><strong>Fuentes:</strong> <a class="link" href="https://www.boe.es/buscar/act.php?id=BOE-A-1993-25359">Ley del Impuesto sobre Transmisiones Patrimoniales, art. 10.2</a> · <a class="link" href="https://www.boe.es/buscar/act.php?id=BOE-A-1987-28141">Ley del Impuesto sobre Sucesiones, art. 9.3</a> · <a class="link" href="https://www.boe.es/buscar/act.php?id=BOE-A-1998-8202">Ley 13/1997 de la Generalitat, art. 13 (tipos del ITP)</a> · <a class="link" href="https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764">Ley del IRPF, arts. 35 y 36</a></p>
+        <p class="revision">Tipos revisados en diciembre de 2026. Los impuestos cambian: confírmalo antes de firmar.</p>
+      </div>
+    </details>
+  </div>
+
+  <section class="calc vr" id="calculadora" aria-label="Calculadora del impuesto con el valor de referencia">
+    <form class="form-card calc-form" id="vr-form" novalidate>
+      <noscript><p class="note">Esta calculadora necesita JavaScript. La regla está arriba, en «Cómo se calcula».</p></noscript>
+    </form>
+    <div class="calc-salida">
+      <div id="vr-resultado" class="calc-resultado" aria-live="polite" tabindex="-1"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="faq-titulo" style="padding-bottom:3rem">
+    <h2 class="section-title" id="faq-titulo">Preguntas frecuentes</h2>
+    <div class="faq">
+      <details><summary>¿Sobre qué valor se paga el ITP al comprar una vivienda usada?</summary><div class="inner"><p>Sobre el mayor de tres: el valor de referencia del Catastro, el precio de la escritura y el valor que declares. En la Comunidad Valenciana el tipo general es del 9 % desde el 1 de junio de 2026, y del 11 % si el valor pasa de un millón de euros.</p></div></details>
+      <details><summary>¿Qué pasa si compro por debajo del valor de referencia?</summary><div class="inner"><p>Que pagas el impuesto como si el precio fuera el valor de referencia. Ese dinero de más sale de tus ahorros: el banco presta sobre el precio o la tasación, no sobre el valor de referencia.</p></div></details>
+      <details><summary>¿Al vendedor le afecta el valor de referencia?</summary><div class="inner"><p>No en sus impuestos: el IRPF se calcula con el precio real y la plusvalía municipal, con el valor catastral del suelo o con la ganancia real. Pero sí en la negociación, porque bajar el precio por debajo del valor de referencia no le ahorra impuestos al comprador.</p></div></details>
+      <details><summary>¿Se puede discutir el valor de referencia?</summary><div class="inner"><p>Solo después de pagar: pidiendo la rectificación de la autoliquidación o recurriendo la liquidación de Hacienda, con pruebas de que supera el valor de mercado, como un informe de tasación. Háblalo antes con un asesor fiscal.</p></div></details>
+      <details><summary>¿Y si no sé el valor de referencia?</summary><div class="inner"><p>Se consulta en la Sede Electrónica del Catastro con la referencia catastral, identificándote. Te explicamos cómo paso a paso, y si te cuesta, te lo conseguimos sin compromiso.</p></div></details>
+    </div><!-- /faq -->
+  </section>
+
+  <p class="note" style="margin:0 0 3rem">Qué es el valor de referencia y en qué se diferencia del valor catastral: <a class="link" href="/documentos/valor-de-referencia/">valor de referencia del Catastro</a>. Para ver cuánto tienes que poner en total al comprar: <a class="link" href="/off-market/cuanta-hipoteca-puedo-pedir/">cuánta hipoteca puedo pedir</a>.</p>
+</div>
+
+<div class="band" id="contacto">
+  <div class="wrap two-col">
+    <div class="prose">
+      <h2 class="section-title">¿No tienes el valor de referencia?</h2>
+      <p>Dinos la dirección o la referencia catastral y la fecha que necesitas (la de hoy, o la del fallecimiento en una herencia), y te lo conseguimos.</p>
+      <p>Pedirlo no te compromete a nada: ni a vender, ni a encargarnos otro servicio.</p>
+    </div>
+    {{form_documento:valor-de-referencia}}
+  </div>
+</div>
+<!-- FIN DE ARCHIVO · documentos-valor-de-referencia-calculadora.html -->

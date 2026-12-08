@@ -51,7 +51,8 @@
       tasacion: "valor", tasar: "valor", precio: "valor", vale: "valor", catastral: "catastro referencia",
       renting: "leasing", registro: "nota simple", cargas: "nota simple", embargada: "embarg",
       mudanza: "cambiar", mudarnos: "cambiar", alquilada: "alquil", inquilino: "alquil", banco: "banco hipoteca",
-      papeles: "document", papeleo: "document", notaria: "notario"
+      papeles: "document", papeleo: "document", notaria: "notario",
+      itp: "impuesto referencia", transmisiones: "impuesto referencia", impuestos: "impuesto"
     };
     const raiz = (t) => (t.length > 6 ? t.slice(0, t.length - 2) : t);
     const terminos = (texto) => {
