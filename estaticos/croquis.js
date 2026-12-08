@@ -8,6 +8,8 @@
    distribución aproximada; las paredes encajan solas y avisa si se pisan).
    En la segunda vista se añaden puertas y ventanas a cada estancia: van pegadas
    a su pared, se arrastran por ella y la siguen al moverla o girarla.
+   Una estancia en forma de L se escribe con su largo y su ancho totales y con el
+   trozo que le falta en una esquina para ser un rectángulo (recorte).
    Sin medidas escritas se enseña un ejemplo (EJEMPLO), que se puede abrir y
    tocar; no se guarda ni se mide, y al salir vuelve lo de la persona.
    NO es un plano: las posiciones son aproximadas y no dibuja el grosor real de los muros
@@ -18,10 +20,15 @@
    escrito y la persona decide si lo manda. La imagen del croquis (PNG) también se
    crea en el navegador: se comparte con el menú del dispositivo o se guarda.
    Formato guardado: { v: 2, tabique, vista, estancias: [{ id, nombre, largo,
-   ancho, x, y, giro, huecos }] }. huecos es opcional: [{ id, tipo: "puerta" o
+   ancho, x, y, giro, huecos, recorte }] }. huecos es opcional: [{ id, tipo: "puerta" o
    "ventana", lado, pos, ancho, bisagra, abre }], con lado 0 arriba, 1 derecha,
    2 abajo y 3 izquierda de la estancia SIN girar, y pos y ancho en metros (pos,
-   desde la izquierda o desde arriba). Largo y ancho, como se escribieron. x e y valen null
+   desde la izquierda o desde arriba del rectángulo completo). Los lados 4 a 7 son las dos
+   paredes del rincón de una L: 4 + el lado hacia el que miran.
+   recorte es opcional: { largo, ancho, esquina }, con esquina 0 arriba a la izquierda,
+   1 arriba a la derecha, 2 abajo a la derecha y 3 abajo a la izquierda, también SIN girar.
+   Si al recorte le falta una medida o no es menor que la estancia, cuenta como rectángulo.
+   Largo y ancho, como se escribieron. x e y valen null
    hasta que la persona mueve o gira alguna estancia: la colocación automática
    no se guarda. Los campos que no se conocen se conservan; para añadir datos,
    basta con sumarlos a la estancia y tratarlos en migrar().
@@ -54,6 +61,13 @@
    - C.moverHueco(salón, puerta, 2, 3.9) → lado 2, pos 1.6. Más allá de la esquina no se sale: desde el lado 1, (5, 4.2) → lado 1, pos 3.2.
    - C.huecoEnMuro({ ...salón, giro: 90 }, { lado: 0, pos: 1, ancho: 0.8 }) → lado 1, pos 1 (al girar, la de arriba pasa a la derecha).
    - C.fondoHueco(salón, { lado: 1, pos: 1, ancho: 0.8 }, [cocina]) → 0.1 (atraviesa el tabique). En el lado 0 → null.
+
+   Casos de prueba de la L (ele = salón 5×4 en (0, 0) con recorte { largo: 2, ancho: 1.5, esquina: 1 }):
+   - C.calcular([ele]) → 17,00 m². Con un recorte de 5 × 1,5 (no es menor que la estancia) → 20,00 m².
+   - Dentro del rincón no se pisan: C.solapes([ele, aseo 1,9×1,4 en (3.1, 0)]) → []. Con el aseo en (2.8, 0) → metros 0.2.
+   - Encaje en el rincón: C.encajar({ x: 3.17, y: 0.05, largo: 1.9, ancho: 1.4 }, [ele], { tabique: 0.10, umbral: 0.2 }) → x 3.1, y 0.
+   - C.moverHueco(ele, puerta, 4, 1.4) → lado 4 (la pared del rincón que mira arriba), pos 3.6.
+   - Giro: una L tiene cuatro posiciones. Girada cuatro veces vuelve a ser la misma; girada dos, la esquina pasa de 1 a 3 y sus huecos, a la pared opuesta.
    ===================================================================== */
 (() => {
   "use strict";
@@ -73,12 +87,20 @@
     if (!isFinite(n) || n <= 0) return 0;
     return Math.round((n > LIMITE_CM ? n / 100 : n) * 100) / 100;
   }
-  // filas = [{ nombre, largo, ancho }] con largo y ancho ya en metros
+  // Trozo que le falta a una estancia en L: { largo, ancho, esquina } en metros, o null si es un rectángulo
+  function recorteDe(e) {
+    const r = e.recorte, l = r ? medida(r.largo) : 0, a = r ? medida(r.ancho) : 0;
+    return l > 0 && a > 0 && l < medida(e.largo) && a < medida(e.ancho) ? { largo: l, ancho: a, esquina: r.esquina } : null;
+  }
+  // filas = [{ nombre, largo, ancho, recorte }] con largo y ancho ya en metros
   function calcular(filas) {
-    const est = filas.filter((f) => f.largo > 0 && f.ancho > 0).map((f, i) => ({
-      nombre: (f.nombre || "").trim() || "Estancia " + (i + 1), largo: f.largo, ancho: f.ancho,
-      area: Math.round(f.largo * f.ancho * 100) / 100, exterior: EXTERIOR.test(f.nombre || "")
-    }));
+    const est = filas.filter((f) => f.largo > 0 && f.ancho > 0).map((f, i) => {
+      const r = recorteDe(f);
+      return Object.assign({
+        nombre: (f.nombre || "").trim() || "Estancia " + (i + 1), largo: f.largo, ancho: f.ancho,
+        area: Math.round((f.largo * f.ancho - (r ? r.largo * r.ancho : 0)) * 100) / 100, exterior: EXTERIOR.test(f.nombre || "")
+      }, r ? { recorte: r } : {});
+    });
     const suma = (a) => Math.round(a.reduce((s, x) => s + x.area, 0) * 100) / 100;
     return { est, interior: suma(est.filter((x) => !x.exterior)), exterior: suma(est.filter((x) => x.exterior)), total: suma(est) };
   }
@@ -100,6 +122,39 @@
     return e.giro === 90 ? { w: a, h: l } : { w: l, h: a };
   }
   const visible = (e) => medida(e.largo) > 0 && medida(e.ancho) > 0;
+  // El recorte tal como se ve, ya girado: w y h, lo que falta; izq y arriba, en qué esquina
+  function corte(e) {
+    const r = recorteDe(e);
+    if (!r) return null;
+    const g = e.giro === 90, q = (r.esquina + (g ? 1 : 0)) % 4;
+    return { w: g ? r.ancho : r.largo, h: g ? r.largo : r.ancho, izq: q === 0 || q === 3, arriba: q < 2 };
+  }
+  // Rectángulos que la cubren, respecto a su esquina: uno o, en una L, sus dos brazos enteros (comparten una parte)
+  function partes(e) {
+    const o = ocupa(e), k = corte(e);
+    return !k ? [{ x: 0, y: 0, w: o.w, h: o.h }]
+      : [{ x: 0, y: k.arriba ? k.h : 0, w: o.w, h: mm(o.h - k.h) }, { x: k.izq ? k.w : 0, y: 0, w: mm(o.w - k.w), h: o.h }];
+  }
+  // Paredes, respecto a su esquina: n, hacia dónde miran (0 arriba, 1 derecha, 2 abajo, 3 izquierda); c, a qué altura
+  // están en ese eje; a y b, de dónde a dónde van en el otro. lado es n o, en el rincón de una L, 4 + n
+  function muros(e) {
+    const o = ocupa(e), k = corte(e);
+    const l = [[0, o.w], [o.w, o.h], [o.h, o.w], [0, o.h]].map(([c, b], n) => ({ lado: n, n, c, a: 0, b }));
+    if (!k) return l;
+    const h = l[k.arriba ? 0 : 2], v = l[k.izq ? 3 : 1], x = k.izq ? k.w : mm(o.w - k.w), y = k.arriba ? k.h : mm(o.h - k.h);
+    h[k.izq ? "a" : "b"] = x;
+    v[k.arriba ? "a" : "b"] = y;
+    return l.concat({ lado: 4 + h.n, n: h.n, c: y, a: k.izq ? 0 : x, b: k.izq ? x : o.w }, { lado: 4 + v.n, n: v.n, c: x, a: k.arriba ? 0 : y, b: k.arriba ? y : o.h });
+  }
+  // Contorno para el atributo d de un <path>, con la esquina de la estancia en (x, y)
+  function contorno(e, x, y) {
+    const o = ocupa(e), k = corte(e), p = [[[0, 0]], [[o.w, 0]], [[o.w, o.h]], [[0, o.h]]];
+    if (k) {
+      const u = k.izq ? k.w : o.w - k.w, v = k.arriba ? k.h : o.h - k.h, i = k.arriba ? (k.izq ? 0 : 1) : (k.izq ? 3 : 2), [X, Y] = p[i][0];
+      p[i] = i % 2 ? [[u, Y], [u, v], [X, v]] : [[X, v], [u, v], [u, Y]];
+    }
+    return "M" + p.flat().map(([a, b]) => mm(x + a) + " " + mm(y + b)).join("L") + "Z";
+  }
 
   const HUECOS = { puerta: 0.8, ventana: 1.2 };           // ancho con el que aparecen; la persona escribe el suyo
   const PARED = 0.2;                                      // hasta esta separación, dos estancias comparten pared
@@ -118,8 +173,11 @@
       const p = puesta(e);
       const n2 = Object.assign({}, e, { id, nombre: txt(e.nombre), largo: txt(e.largo), ancho: txt(e.ancho),
         x: p ? e.x : null, y: p ? e.y : null, giro: e.giro === 90 ? 90 : 0 });
-      if ("huecos" in e) n2.huecos = (Array.isArray(e.huecos) ? e.huecos : []).filter((h) => h && HUECOS[h.tipo] && [0, 1, 2, 3].includes(h.lado) && numero(h.pos) && h.ancho > 0)
+      if ("huecos" in e) n2.huecos = (Array.isArray(e.huecos) ? e.huecos : []).filter((h) => h && HUECOS[h.tipo] && [0, 1, 2, 3, 4, 5, 6, 7].includes(h.lado) && numero(h.pos) && h.ancho > 0)
         .map((h, i) => Object.assign({}, h, { id: "h" + (i + 1) }));
+      const r = e.recorte;
+      if (r && typeof r === "object") n2.recorte = Object.assign({}, r, { largo: txt(r.largo), ancho: txt(r.ancho), esquina: [0, 1, 2, 3].includes(r.esquina) ? r.esquina : 1 });
+      else delete n2.recorte;
       return n2;
     });
     return Object.assign({}, g, { v: Math.max(2, numero(g.v) ? g.v : 2), tabique: TABIQUES.includes(g.tabique) ? g.tabique : TABIQUE,
@@ -149,27 +207,25 @@
   // si no hay ninguna, se redondea a 5 cm. guias = [{ eje, pos, desde, hasta }]: la línea donde encaja
   function encajar(movida, otras, opciones) {
     const { tabique = TABIQUE, umbral = 0.2 } = opciones || {};
-    const m = ocupa(movida), cerca = tabique + umbral;
-    const eje = (p, tam, q, tamQ, lados) => {             // p: posición en este eje; q: posición en el otro
+    const m = ocupa(movida), cerca = tabique + umbral, mias = muros(movida);
+    const eje = (p, q, menor, mayor, lados) => {          // p: posición en este eje; q: en el otro; menor y mayor: hacia dónde miran sus dos paredes
       let mejor = null;
       const probar = (pos, pared, o) => {
         const d = Math.abs(pos - p);
         if (d <= umbral + 1e-9 && (!mejor || d < mejor.d - 1e-9)) mejor = { d, pos: mm(pos), pared: mm(pared), o };
       };
-      const cajas = otras.filter((o) => visible(o) && puesta(o)).map(lados);
-      // Paredes enfrentadas: solo si las dos estancias están una frente a otra. Van primero: ganan los empates
-      cajas.filter((o) => q < o.q + o.tamQ + cerca && o.q < q + tamQ + cerca).forEach((o) => {
-        probar(o.p + o.tam + tabique, o.p + o.tam + tabique, o);
-        probar(o.p - tabique - tam, o.p - tabique, o);
-      });
-      cajas.forEach((o) => {                              // paredes del mismo lado: alineadas
-        probar(o.p, o.p, o);
-        probar(o.p + o.tam - tam, o.p + o.tam, o);
-      });
+      const cajas = otras.filter((o) => visible(o) && puesta(o)).map((o) => Object.assign(lados(o), { muros: muros(o) }));
+      const parejas = (o, suya, mia, f) => o.muros.filter((s) => s.n === suya).forEach((s) => mias.filter((t) => t.n === mia).forEach((t) => f(s, t)));
+      // Paredes enfrentadas: solo si están una frente a otra. Van primero: ganan los empates
+      cajas.forEach((o) => [[mayor, menor, tabique], [menor, mayor, -tabique]].forEach(([suya, mia, sep]) => parejas(o, suya, mia, (s, t) => {
+        if (q + t.a < o.q + s.b + cerca && o.q + s.a < q + t.b + cerca) probar(o.p + s.c + sep - t.c, o.p + s.c + sep, o);
+      })));
+      // Paredes del mismo lado: alineadas
+      cajas.forEach((o) => [menor, mayor].forEach((n) => parejas(o, n, n, (s, t) => probar(o.p + s.c - t.c, o.p + s.c, o))));
       return mejor;
     };
-    const enX = eje(movida.x, m.w, movida.y, m.h, (o) => { const t = ocupa(o); return { p: o.x, tam: t.w, q: o.y, tamQ: t.h }; });
-    const enY = eje(movida.y, m.h, movida.x, m.w, (o) => { const t = ocupa(o); return { p: o.y, tam: t.h, q: o.x, tamQ: t.w }; });
+    const enX = eje(movida.x, movida.y, 3, 1, (o) => ({ p: o.x, q: o.y, tamQ: ocupa(o).h }));
+    const enY = eje(movida.y, movida.x, 0, 2, (o) => ({ p: o.y, q: o.x, tamQ: ocupa(o).w }));
     const x = enX ? enX.pos : alPaso(movida.x), y = enY ? enY.pos : alPaso(movida.y), guias = [];
     const guia = (nombre, g, q, tamQ) => guias.push({ eje: nombre, pos: g.pared,
       desde: mm(Math.min(q, g.o.q)), hasta: mm(Math.max(q + tamQ, g.o.q + g.o.tamQ)) });
@@ -182,19 +238,29 @@
   function solapes(estancias) {
     const l = estancias.filter((e) => visible(e) && puesta(e)), r = [];
     l.forEach((a, i) => l.slice(i + 1).forEach((b) => {
-      const p = ocupa(a), q = ocupa(b);
-      const ancho = mm(Math.min(a.x + p.w, b.x + q.w) - Math.max(a.x, b.x));
-      const alto = mm(Math.min(a.y + p.h, b.y + q.h) - Math.max(a.y, b.y));
-      if (ancho > TOLERANCIA && alto > TOLERANCIA) r.push({ a: a.id, b: b.id, ancho, alto, metros: Math.min(ancho, alto) });
+      let peor = null;
+      partes(a).forEach((p) => partes(b).forEach((q) => {
+        const ancho = mm(Math.min(a.x + p.x + p.w, b.x + q.x + q.w) - Math.max(a.x + p.x, b.x + q.x));
+        const alto = mm(Math.min(a.y + p.y + p.h, b.y + q.y + q.h) - Math.max(a.y + p.y, b.y + q.y));
+        const metros = Math.min(ancho, alto);
+        if (metros > TOLERANCIA && (!peor || metros > peor.metros)) peor = { a: a.id, b: b.id, ancho, alto, metros };
+      }));
+      if (peor) r.push(peor);
     }));
     return r;
   }
 
   // Gira 90° sobre el centro y vuelve a la cuadrícula de 5 cm. Los empates se redondean al revés a la vuelta,
-  // para que girar dos veces deje la estancia donde estaba
+  // para que girar dos veces deje la estancia donde estaba. Un rectángulo tiene dos posiciones; una L, cuatro: al volver
+  // de 90 a 0 se da la vuelta a la esquina que falta y a sus puertas y ventanas
   function girar(e) {
     const o = ocupa(e), giro = e.giro === 90 ? 0 : 90, sesgo = giro === 90 ? 1e-6 : -1e-6;
     const r = Object.assign({}, e, { giro });
+    if (giro === 0 && recorteDe(e)) {
+      r.recorte = Object.assign({}, e.recorte, { esquina: (e.recorte.esquina + 2) % 4 });
+      if (e.huecos) r.huecos = e.huecos.map((h) => Object.assign({}, h, { lado: h.lado ^ 2, pos: mm(medida(h.lado % 2 ? e.ancho : e.largo) - h.ancho - h.pos) },
+        h.bisagra ? { bisagra: h.bisagra === "fin" ? "inicio" : "fin" } : {}));
+    }
     if (!puesta(e)) return r;
     const aj = (n) => mm(Math.round(n / PASO + sesgo) * PASO);
     r.x = aj(e.x + (o.w - o.h) / 2);
@@ -205,34 +271,37 @@
   /* ---------- Puertas y ventanas (sin DOM) ----------
      Se guardan respecto a la estancia sin girar; estas funciones pasan de ahí al dibujo y al revés. */
   const entre = (n, a, b) => Math.max(a, Math.min(n, b));
-  const largoMuro = (e, lado) => (lado % 2 ? ocupa(e).h : ocupa(e).w);
-  // Dónde queda en el dibujo: lado y pos ya con el giro. alReves: la pared se recorre en sentido contrario
+  const largoCaja = (e, lado) => (lado % 2 ? ocupa(e).h : ocupa(e).w);
+  // La pared de ese lado; si era del rincón y ya no está (la estancia ha dejado de ser una L), la exterior que mira igual
+  const muroDe = (e, lado) => { const l = muros(e); return l.find((m) => m.lado === lado) || l[lado % 4]; };
+  const ladoGirado = (lado, cuartos) => (lado > 3 ? 4 : 0) + (lado + cuartos) % 4;
+  const enPared = (m, pos, ancho) => entre(pos, m.a, m.b - ancho);
+  // Dónde queda en el dibujo: lado, pos, n y c (ver muros) ya con el giro. alReves: la pared se recorre en sentido contrario
   function huecoEnMuro(e, h) {
-    const g = e.giro === 90, lado = g ? (h.lado + 1) % 4 : h.lado, muro = largoMuro(e, lado), ancho = Math.min(h.ancho, muro);
-    const alReves = g && h.lado % 2 === 1, pos = entre(h.pos, 0, muro - ancho);
-    return { lado, pos: mm(alReves ? muro - ancho - pos : pos), ancho, alReves };
+    const g = e.giro === 90, m = muroDe(e, g ? ladoGirado(h.lado, 1) : h.lado), ancho = Math.min(h.ancho, mm(m.b - m.a));
+    const alReves = g && h.lado % 2 === 1;
+    return { lado: m.lado, pos: mm(enPared(m, alReves ? largoCaja(e, m.lado) - ancho - h.pos : h.pos, ancho)), ancho, alReves, n: m.n, c: m.c };
   }
   function ponerEnMuro(e, h, lado, pos) {
-    const muro = largoMuro(e, lado), ancho = Math.min(h.ancho, muro), g = e.giro === 90, propio = g ? (lado + 3) % 4 : lado;
-    const q = entre(alPaso(pos), 0, muro - ancho);
-    return Object.assign({}, h, { lado: propio, pos: mm(g && propio % 2 === 1 ? muro - ancho - q : q) });
+    const m = muroDe(e, lado), ancho = Math.min(h.ancho, mm(m.b - m.a)), g = e.giro === 90, propio = g ? ladoGirado(m.lado, 3) : m.lado;
+    const q = enPared(m, alPaso(pos), ancho);
+    return Object.assign({}, h, { lado: propio, pos: mm(g && propio % 2 === 1 ? largoCaja(e, m.lado) - ancho - q : q) });
   }
   // Lo lleva a la pared de su estancia más cercana al punto (x, y), centrado en él
   function moverHueco(e, h, x, y) {
-    const o = ocupa(e), u = x - e.x, v = y - e.y, fu = u - entre(u, 0, o.w), fv = v - entre(v, 0, o.h);
-    const d = [Math.hypot(fu, v), Math.hypot(u - o.w, fv), Math.hypot(fu, v - o.h), Math.hypot(u, fv)];
-    const actual = huecoEnMuro(e, h).lado;                // en una esquina, mejor quedarse en la pared en la que está
-    const lado = [0, 1, 2, 3].reduce((a, b) => (d[b] < d[a] - 1e-9 ? b : a), actual);
-    return ponerEnMuro(e, h, lado, (lado % 2 ? v : u) - Math.min(h.ancho, largoMuro(e, lado)) / 2);
+    const u = x - e.x, v = y - e.y, actual = huecoEnMuro(e, h).lado;
+    const d = (m) => { const t = m.n % 2 ? v : u; return Math.hypot(t - entre(t, m.a, m.b), (m.n % 2 ? u : v) - m.c); };
+    const m = muros(e).reduce((a, b) => (d(b) < d(a) - 1e-9 ? b : a), muroDe(e, actual)); // en una esquina, mejor quedarse en la que está
+    return ponerEnMuro(e, h, m.lado, (m.n % 2 ? v : u) - Math.min(h.ancho, m.b - m.a) / 2);
   }
   // Separación con la estancia que hay justo detrás del hueco, o null si no hay ninguna que lo cubra entero
   function fondoHueco(e, h, otras) {
-    const o = ocupa(e), m = huecoEnMuro(e, h), vertical = m.lado % 2 === 1, a = (vertical ? e.y : e.x) + m.pos;
-    const d = otras.filter((q) => q.id !== e.id && visible(q) && puesta(q)).filter((q) => {
-      const t = ocupa(q), b = vertical ? q.y : q.x;
-      return b <= a + TOLERANCIA && b + (vertical ? t.h : t.w) >= a + m.ancho - TOLERANCIA;
-    }).map((q) => { const t = ocupa(q); return mm([e.y - q.y - t.h, q.x - e.x - o.w, q.y - e.y - o.h, e.x - q.x - t.w][m.lado]); })
-      .filter((n) => n >= -TOLERANCIA && n <= PARED);
+    const m = huecoEnMuro(e, h), vertical = m.n % 2 === 1, a = (vertical ? e.y : e.x) + m.pos, c = (vertical ? e.x : e.y) + m.c;
+    const d = otras.filter((q) => q.id !== e.id && visible(q) && puesta(q)).flatMap((q) => {
+      const b = vertical ? q.y : q.x, cq = vertical ? q.x : q.y;
+      return muros(q).filter((s) => s.n === (m.n + 2) % 4 && b + s.a <= a + TOLERANCIA && b + s.b >= a + m.ancho - TOLERANCIA)
+        .map((s) => mm((cq + s.c - c) * (m.n === 1 || m.n === 2 ? 1 : -1)));
+    }).filter((n) => n >= -TOLERANCIA && n <= PARED);
     return d.length ? Math.max(0, Math.min(...d)) : null;
   }
   // Puerta: en una pared que dé a otra estancia. Ventana: en una que no. Lo más centrada posible y sin pisar otro hueco
@@ -241,12 +310,12 @@
     const base = Object.assign({ id: "h" + n, tipo, lado: 0, pos: 0, ancho: HUECOS[tipo] }, tipo === "puerta" ? { bisagra: "inicio", abre: "dentro" } : {});
     const puestos = lista.map((h) => huecoEnMuro(e, h));
     let mejor = null;
-    [0, 1, 2, 3].forEach((lado) => {
-      const muro = largoMuro(e, lado), ancho = Math.min(base.ancho, muro), centro = (muro - ancho) / 2;
-      for (let q = 0; q <= muro - ancho + 1e-9; q += PASO) {
+    muros(e).forEach(({ lado, a, b }) => {
+      const ancho = Math.min(base.ancho, b - a), centro = (a + b - ancho) / 2, justa = ancho < base.ancho ? 20 : 0;   // mejor donde quepa entera
+      for (let q = a; q <= b - ancho + 1e-9; q += PASO) {
         const h = ponerEnMuro(e, base, lado, q), m = huecoEnMuro(e, h);
         const libre = !puestos.some((t) => t.lado === lado && t.pos < m.pos + m.ancho && m.pos < t.pos + t.ancho);
-        const nota = (libre ? 100 : 0) + ((fondoHueco(e, h, otras) !== null) === (tipo === "puerta") ? 50 : 0) - Math.abs(m.pos - centro);
+        const nota = (libre ? 100 : 0) + ((fondoHueco(e, h, otras) !== null) === (tipo === "puerta") ? 50 : 0) - justa - Math.abs(m.pos - centro);
         if (!mejor || nota > mejor.nota + 1e-6) mejor = { nota, h };
       }
     });
@@ -272,14 +341,14 @@
   const P = (lado, pos, ancho, bisagra, abre) => ({ id: "", tipo: "puerta", lado, pos, ancho, bisagra: bisagra || "inicio", abre: abre || "dentro" });
   const V = (lado, pos, ancho) => ({ id: "", tipo: "ventana", lado, pos, ancho });
   const EJEMPLO = migrar({ v: 2, vista: "colocar", estancias: [
-    ["Salón", "5", "4", 0, 0, [P(2, 3.6, 0.8, "fin"), V(0, 1.6, 1.8)]],
-    ["Cocina", "3", "4", 5.1, 0, [P(2, 0.3, 0.8), V(1, 1.4, 1.2)]],
+    ["Salón comedor", "8,10", "4", 0, 0, [P(2, 3.6, 0.8, "fin"), V(0, 1.6, 1.8)], { largo: "3,10", ancho: "2,60", esquina: 1 }],
+    ["Cocina", "3", "2,50", 5.1, 0, [P(2, 0.3, 0.8), V(1, 0.6, 1.2)]],
     ["Pasillo", "8,10", "1,10", 0, 4.1, [P(3, 0.15, 0.8)]],
     ["Dormitorio 1", "3,50", "3", 0, 5.3, [P(0, 2.5, 0.8, "fin"), V(2, 1.1, 1.2)]],
     ["Baño", "1,60", "3", 3.6, 5.3, [P(0, 0.4, 0.7), V(2, 0.5, 0.6)]],
     ["Dormitorio 2", "2,80", "3", 5.3, 5.3, [P(0, 0.2, 0.8), V(2, 0.8, 1.2)]],
     ["Terraza", "5", "1,30", 0, -1.4, []]
-  ].map(([nombre, largo, ancho, x, y, huecos]) => ({ nombre, largo, ancho, x, y, giro: 0, huecos })) });
+  ].map(([nombre, largo, ancho, x, y, huecos, recorte]) => ({ nombre, largo, ancho, x, y, giro: 0, huecos, recorte })) });
   let propio = null;                                      // lo de la persona, mientras mira el ejemplo
   let estado = migrar(store.get());
   let serie = 0;
@@ -291,14 +360,24 @@
     usados.add("e" + n);
     return "e" + n;
   }
+  const ESQUINAS = ["Arriba a la izquierda", "Arriba a la derecha", "Abajo a la derecha", "Abajo a la izquierda"];
   function fila(d) {
-    const i = ++serie, f = d || {};
+    const i = ++serie, f = d || {}, r = f.recorte || { esquina: 1 };
     return `<fieldset class="cq-fila" data-fila data-id="${esc(f.id || idNuevo())}">
       <legend class="sr-only">Estancia</legend>
       <label class="campo cq-nombre"><span>Estancia</span><input type="text" name="nombre" list="cq-sugeridas" autocomplete="off" value="${esc(f.nombre || "")}" placeholder="Salón" id="cq-n-${i}"></label>
       <label class="campo"><span>Largo <small>(m)</small></span><input type="text" inputmode="decimal" name="largo" autocomplete="off" value="${esc(f.largo || "")}" placeholder="4,20"></label>
       <label class="campo"><span>Ancho <small>(m)</small></span><input type="text" inputmode="decimal" name="ancho" autocomplete="off" value="${esc(f.ancho || "")}" placeholder="3,10"></label>
       <button class="cq-quitar" type="button" data-quitar aria-label="Quitar esta estancia" title="Quitar">×</button>
+      <label class="cq-ele"><input type="checkbox" name="ele"${f.recorte ? " checked" : ""}><span>Tiene forma de L</span></label>
+      <div class="cq-recorte" data-recorte${f.recorte ? "" : " hidden"}>
+        <div><svg viewBox="0 0 100 70" aria-hidden="true"><path class="cq-falta"/><path class="cq-forma"/></svg>
+        <p>Arriba, el largo y el ancho totales, como si fuera un rectángulo. Aquí, el trozo que le falta.</p></div>
+        <label class="campo"><span>Largo que falta <small>(m)</small></span><input type="text" inputmode="decimal" name="falta-largo" autocomplete="off" value="${esc(r.largo || "")}" placeholder="1,50"></label>
+        <label class="campo"><span>Ancho que falta <small>(m)</small></span><input type="text" inputmode="decimal" name="falta-ancho" autocomplete="off" value="${esc(r.ancho || "")}" placeholder="1,20"></label>
+        <label class="campo cq-esquina"><span>Esquina que falta en el dibujo</span><select name="falta-esquina">${ESQUINAS.map((t, n) => `<option value="${n}"${n === r.esquina ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+        <p class="cq-pega" data-pega aria-live="polite"></p>
+      </div>
     </fieldset>`;
   }
   function montar() {
@@ -320,7 +399,30 @@
     const antes = new Map(estado.estancias.map((e) => [e.id, e]));
     return Array.from(form.querySelectorAll("[data-fila]")).map((el) => {
       const v = (n) => el.querySelector(`[name="${n}"]`).value, id = el.dataset.id;
-      return Object.assign({ id, x: null, y: null, giro: 0 }, antes.get(id), { nombre: v("nombre"), largo: v("largo"), ancho: v("ancho") });
+      const e = Object.assign({ id, x: null, y: null, giro: 0 }, antes.get(id), { nombre: v("nombre"), largo: v("largo"), ancho: v("ancho") });
+      if (!el.querySelector('[name="ele"]').checked) delete e.recorte;
+      else e.recorte = Object.assign({}, e.recorte, { largo: v("falta-largo"), ancho: v("falta-ancho"), esquina: (Number(v("falta-esquina")) + 4 - Number(el.dataset.giro || 0)) % 4 });
+      return e;
+    });
+  }
+  // La esquina se nombra como se ve en el dibujo: si la estancia está girada en «Colocar en su sitio», girada también aquí
+  function verEles() {
+    const por = new Map(estado.estancias.map((e) => [e.id, e]));
+    form.querySelectorAll("[data-fila]").forEach((el) => {
+      const e = por.get(el.dataset.id), r = e && e.recorte, q = (n) => el.querySelector(n);
+      q("[data-recorte]").hidden = !r;
+      if (!r) { el.dataset.giro = 0; return; }
+      const g = estado.vista === "colocar" && e.giro === 90 ? 90 : 0, bien = recorteDe(e);
+      el.dataset.giro = g / 90;
+      q('[name="falta-esquina"]').value = String((r.esquina + g / 90) % 4);
+      // Sin medidas que valgan, una L cualquiera que enseñe la esquina elegida
+      const m = Object.assign({}, bien ? e : { largo: 5, ancho: 3.5, recorte: { largo: 2, ancho: 1.5, esquina: r.esquina } }, { giro: g });
+      const o = ocupa(m), k = Math.min(96 / o.w, 66 / o.h), en = (d) => { q(d).setAttribute("transform", `translate(${50 - o.w * k / 2} ${35 - o.h * k / 2}) scale(${k})`); return q(d); };
+      en(".cq-forma").setAttribute("d", contorno(m, 0, 0));
+      en(".cq-falta").setAttribute("d", `M0 0H${o.w}V${o.h}H0Z`);
+      const hay = medida(e.largo) && medida(e.ancho), falta = !medida(r.largo) || !medida(r.ancho);
+      const pega = bien || !hay ? "" : falta ? "Sin estas dos medidas, se cuenta como un rectángulo." : "El trozo que falta tiene que ser menor que la estancia, a lo largo y a lo ancho. Revisa las medidas.";
+      if (q("[data-pega]").textContent !== pega) q("[data-pega]").textContent = pega;
     });
   }
 
@@ -334,9 +436,9 @@
       const caja = Math.max(e.largo, fs * 10.5);     // sitio mínimo para que quepa el texto
       if (x > 0 && x + caja > ANCHO) { x = 0; y += altoFila + pie + hueco; altoFila = 0; }
       const cx = x + caja / 2;
-      piezas += `<g><rect x="${(cx - e.largo / 2).toFixed(3)}" y="${y.toFixed(3)}" width="${e.largo}" height="${e.ancho}" class="cq-r${e.exterior ? " ext" : ""}"/>
+      piezas += `<g><path d="${contorno(e, cx - e.largo / 2, y)}" class="cq-r${e.exterior ? " ext" : ""}"/>
         <text x="${cx.toFixed(3)}" y="${(y + e.ancho + fs * 1.3).toFixed(3)}" class="cq-tn">${esc(e.nombre)}</text>
-        <text x="${cx.toFixed(3)}" y="${(y + e.ancho + fs * 2.5).toFixed(3)}" class="cq-tm">${dec(e.largo)} × ${dec(e.ancho)} m · ${m2(e.area)}</text></g>`;
+        <text x="${cx.toFixed(3)}" y="${(y + e.ancho + fs * 2.5).toFixed(3)}" class="cq-tm">${dec(e.largo)} × ${dec(e.ancho)} m${e.recorte ? " en L" : ""} · ${m2(e.area)}</text></g>`;
       altoFila = Math.max(altoFila, e.ancho);
       x += caja + hueco;
     });
@@ -345,8 +447,9 @@
     const escala = `<g class="cq-esc"><line x1="0" y1="${(alto + fs).toFixed(3)}" x2="1" y2="${(alto + fs).toFixed(3)}"/><text x="1.2" y="${(alto + fs * 1.35).toFixed(3)}" class="cq-tm" style="text-anchor:start">1 metro</text></g>`;
     return `<svg class="cq-svg" viewBox="${-fs} 0 ${(ANCHO + fs * 2).toFixed(3)} ${(alto + fs * 2.4).toFixed(3)}" role="img" aria-label="Croquis: cada estancia dibujada a la misma escala" style="font-size:${fs.toFixed(3)}px">${piezas}${escala}</svg>`;
   }
+  const menos = (e) => `menos ${dec(e.recorte.largo)} × ${dec(e.recorte.ancho)} m`;
   const tabla = (c) => `<table class="calc-tabla cq-tabla"><thead><tr><th>Estancia</th><th>Largo</th><th>Ancho</th><th>Superficie</th></tr></thead><tbody>${
-    c.est.map((e) => `<tr><th>${esc(e.nombre)}${e.exterior ? " <small>(exterior)</small>" : ""}</th><td>${dec(e.largo)} m</td><td>${dec(e.ancho)} m</td><td>${m2(e.area)}</td></tr>`).join("")}
+    c.est.map((e) => `<tr><th>${esc(e.nombre)}${e.exterior ? " <small>(exterior)</small>" : ""}${e.recorte ? ` <small>(en L, ${menos(e)})</small>` : ""}</th><td>${dec(e.largo)} m</td><td>${dec(e.ancho)} m</td><td>${m2(e.area)}</td></tr>`).join("")}
     ${c.exterior ? `<tr><th>Interior</th><td></td><td></td><td>${m2(c.interior)}</td></tr><tr><th>Exterior</th><td></td><td></td><td>${m2(c.exterior)}</td></tr>` : ""}
     <tr class="cq-total"><th>Total medido</th><td></td><td></td><td>${m2(c.total)}</td></tr></tbody></table>`;
   const AVISO = "Es un croquis de medidas, no un plano: cada estancia está dibujada a la misma escala, pero no en su sitio, y no aparecen puertas, ventanas ni tabiques. La suma es la superficie que has medido: no coincide con los metros construidos de la escritura o del Catastro, que incluyen muros y, a veces, zonas comunes.";
@@ -356,7 +459,8 @@
      Pieza = estancia calculada (nombre, largo, ancho, area, exterior) + { id, n, x, y, giro }, siempre con posición.
      n es su número en la lista, para la leyenda. «escala» son los píxeles que mide un metro. */
   const MARGEN = 2;                                       // metros libres alrededor de lo colocado
-  const medidas = (e) => dec(e.largo) + " × " + dec(e.ancho);
+  const medidas = (e) => dec(e.largo) + " × " + dec(e.ancho) + (e.recorte ? " en L" : "");
+  const cuenta = (e) => `${dec(e.largo)} × ${dec(e.ancho)} m${e.recorte ? ", " + menos(e) : ""} = ${m2(e.area)}`;
   function limites(piezas) {
     const x = Math.min(...piezas.map((e) => e.x)), y = Math.min(...piezas.map((e) => e.y));
     return { x, y, w: Math.max(...piezas.map((e) => e.x + ocupa(e).w)) - x, h: Math.max(...piezas.map((e) => e.y + ocupa(e).h)) - y };
@@ -367,23 +471,24 @@
     regla.font = `${peso} 100px ${getComputedStyle(document.body).fontFamily}`;
     return regla.measureText(t).width * px / 100;
   }
-  // Nombre y medidas si caben (de 15 a 11 px en pantalla); si no, el número de la estancia, que va a la leyenda
+  // Nombre y medidas si caben (de 15 a 11 px en pantalla); si no, el número de la estancia, que va a la leyenda.
+  // En una L, en el brazo donde quepan más grandes
   function rotulo(e, escala) {
-    const o = ocupa(e), w = o.w * escala - 10, h = o.h * escala - 6;
     const ancho100 = Math.max(anchoTexto(e.nombre, 100, 500), anchoTexto(medidas(e), 100, 400));
-    const px = Math.min(15, Math.floor(Math.min(w * 100 / ancho100, h / 2.5))), cabe = px >= 11;
+    const { p, px } = partes(e).map((q) => ({ p: q, px: Math.min(15, Math.floor(Math.min((q.w * escala - 10) * 100 / ancho100, (q.h * escala - 6) / 2.5))) }))
+      .sort((a, b) => b.px - a.px || b.p.w * b.p.h - a.p.w * a.p.h)[0], cabe = px >= 11;
     const t = cabe ? `<text y="${-px * 0.25}" font-size="${px}" class="cq-tn">${esc(e.nombre)}</text><text y="${px}" font-size="${px}" class="cq-tl">${medidas(e)}</text>`
       : `<text y="4.5" font-size="13" class="cq-tn">${e.n}</text>`;
-    return { cabe, svg: `<g transform="translate(${mm(e.x + o.w / 2)} ${mm(e.y + o.h / 2)}) scale(${1 / escala})">${t}</g>` };
+    return { cabe, svg: `<g transform="translate(${mm(e.x + p.x + p.w / 2)} ${mm(e.y + p.y + p.h / 2)}) scale(${1 / escala})">${t}</g>` };
   }
   const barraEscala = (x, y, escala) => `<g class="cq-metro" transform="translate(${x} ${y}) scale(${1 / escala})"><path d="M0 -4V4M0 0H${escala}M${escala} -4V4"/><text x="${escala + 8}" y="4" font-size="12">1 metro</text></g>`;
   const leyenda = (piezas) => piezas.map((e) => `<li><b>${e.n}</b> ${esc(e.nombre)} · ${medidas(e)}</li>`).join("");
 
   // Puerta (hoja y arco) o ventana (marco y cristal). Si detrás hay otra estancia, abre también su pared
   function dibujoHueco(e, h, piezas, escala) {
-    const o = ocupa(e), m = huecoEnMuro(e, h), a = m.ancho, px = 1 / escala, fondo = fondoHueco(e, h, piezas) || 0;
+    const m = huecoEnMuro(e, h), a = m.ancho, px = 1 / escala, fondo = fondoHueco(e, h, piezas) || 0;
     // t: metros a lo largo de la pared; n: hacia fuera de la estancia
-    const pt = (t, n) => [[e.x + m.pos + t, e.y - n], [e.x + o.w + n, e.y + m.pos + t], [e.x + m.pos + t, e.y + o.h + n], [e.x - n, e.y + m.pos + t]][m.lado].map(mm);
+    const pt = (t, n) => [[e.x + m.pos + t, e.y + m.c - n], [e.x + m.c + n, e.y + m.pos + t], [e.x + m.pos + t, e.y + m.c + n], [e.x + m.c - n, e.y + m.pos + t]][m.n].map(mm);
     const caja = (t1, n1, t2, n2) => `M${pt(t1, n1)}L${pt(t2, n1)}L${pt(t2, n2)}L${pt(t1, n2)}Z`;
     const tapa = `<path class="cq-tapa" d="${caja(0, -2.5 * px, a, fondo + 2.5 * px)}"/>`;
     if (h.tipo === "ventana") {
@@ -402,18 +507,20 @@
     const l = limites(piezas), borde = Math.max(0.2, ...haciaFuera), escala = Math.min(680 / (l.w + borde * 2), (altoMax || 500) / (l.h + borde * 2), 110);
     const pie = 30 / escala, sinSitio = [];
     const dentro = piezas.map((e) => {
-      const o = ocupa(e), r = rotulo(e, escala);
+      const r = rotulo(e, escala);
       if (!r.cabe) sinSitio.push(e);
-      return `<rect x="${e.x}" y="${e.y}" width="${o.w}" height="${o.h}" class="cq-p${e.exterior ? " ext" : ""}"/>${r.svg}`;
+      return `<path d="${contorno(e, e.x, e.y)}" class="cq-p${e.exterior ? " ext" : ""}"/>${r.svg}`;
     }).join("") + piezas.map((e) => (e.huecos || []).map((h) => dibujoHueco(e, h, piezas, escala)).join("")).join("");
     const w = Math.max(l.w + borde * 2, 1 + 80 / escala), h = l.h + borde * 2 + pie;
+    // Debajo, las que no han cabido y la cuenta de las que tienen forma de L, que no sale de multiplicar largo por ancho
+    const notas = leyenda(sinSitio.filter((e) => !e.recorte)) + piezas.filter((e) => e.recorte).map((e) => `<li>${sinSitio.includes(e) ? `<b>${e.n}</b> ` : ""}${esc(e.nombre)} · ${cuenta(e)}</li>`).join("");
     return `<svg class="cq-mapa" viewBox="${mm(l.x - borde)} ${mm(l.y - borde)} ${mm(w)} ${mm(h)}" style="width:${Math.round(w * escala)}px" role="img" aria-label="Croquis con las estancias colocadas">${dentro}${
-      barraEscala(l.x, mm(l.y + l.h + borde + pie / 2), escala)}</svg>${sinSitio.length ? `<ul class="cq-leyenda">${leyenda(sinSitio)}</ul>` : ""}`;
+      barraEscala(l.x, mm(l.y + l.h + borde + pie / 2), escala)}</svg>${notas ? `<ul class="cq-leyenda">${notas}</ul>` : ""}`;
   }
 
   // Estancias con posición → piezas. calcular() deja fuera las mismas que visible() y en el mismo orden
   const aPiezas = (puestas, c) => puestas.filter(visible).map((e, i) => Object.assign({}, c.est[i], { id: e.id, n: i + 1, x: e.x, y: e.y, giro: e.giro, huecos: e.huecos || [] }));
-  const contar = (l) => calcular(l.map((f) => ({ nombre: f.nombre, largo: medida(f.largo), ancho: medida(f.ancho) })));
+  const contar = (l) => calcular(l.map((f) => ({ nombre: f.nombre, largo: medida(f.largo), ancho: medida(f.ancho), recorte: f.recorte })));
   const muestra = () => `<figure class="cq-muestra"><figcaption>Así puede quedar el croquis de tu casa <small>(ejemplo con medidas inventadas)</small></figcaption>${
     dibujoColocado(aPiezas(EJEMPLO.estancias, contar(EJEMPLO.estancias)))}<button class="btn ghost" type="button" data-ejemplo>Abrir el ejemplo y probarlo</button></figure>`;
 
@@ -464,6 +571,7 @@
     const puestas = colocarInicial(estado.estancias);
     if (colocado()) estado.estancias = puestas;
     guardar();
+    verEles();
     piezas = aPiezas(puestas, c);
     if (piezas.some((e) => !nodos.has(e.id))) cam.auto = true; // una estancia nueva tiene que verse
     const acciones = document.getElementById("cq-acciones"), hay = c.est.length > 0;
@@ -507,9 +615,9 @@
   // Zona para tocarlo, en píxeles a cada lado de la pared: mayor si su estancia está elegida, para no estorbar al moverla
   const agarre = (e) => (e.id === elegida ? 14 : 7);
   function zonaHueco(e, h) {
-    const o = ocupa(e), m = huecoEnMuro(e, h), g = agarre(e) / cam.e, f = fondoHueco(e, h, piezas) || 0;
-    const [x, y] = [[e.x + m.pos, e.y - f], [e.x + o.w, e.y + m.pos], [e.x + m.pos, e.y + o.h], [e.x - f, e.y + m.pos]][m.lado];
-    return m.lado % 2 ? { x: x - g, y, width: f + g * 2, height: m.ancho } : { x, y: y - g, width: m.ancho, height: f + g * 2 };
+    const m = huecoEnMuro(e, h), g = agarre(e) / cam.e, f = fondoHueco(e, h, piezas) || 0;
+    const [x, y] = [[e.x + m.pos, e.y + m.c - f], [e.x + m.c, e.y + m.pos], [e.x + m.pos, e.y + m.c], [e.x + m.c - f, e.y + m.pos]][m.n];
+    return m.n % 2 ? { x: x - g, y, width: f + g * 2, height: m.ancho } : { x, y: y - g, width: m.ancho, height: f + g * 2 };
   }
   function pintarHuecos() {
     const vivos = new Set();
@@ -618,17 +726,17 @@
         g.setAttribute("tabindex", "0");
         g.setAttribute("role", "button");
         g.dataset.id = e.id;
-        g.innerHTML = '<rect/><rect class="cq-raya"/><g></g>';
+        g.innerHTML = '<path/><path class="cq-raya"/><g></g>';
         nodos.set(e.id, g);
       }
       if (capa.children[i] !== g) capa.insertBefore(g, capa.children[i] || null);
-      const o = ocupa(e), r = rotulo(e, cam.e);
+      const r = rotulo(e, cam.e), d = contorno(e, e.x, e.y);
       if (!r.cabe) sinSitio.push(e);
-      g.querySelectorAll("rect").forEach((q) => Object.entries({ x: e.x, y: e.y, width: o.w, height: o.h }).forEach(([k, v]) => q.setAttribute(k, v)));
+      [g.children[0], g.children[1]].forEach((q) => q.setAttribute("d", d));
       g.firstChild.setAttribute("class", "cq-p" + (e.exterior ? " ext" : ""));
       g.setAttribute("class", "cq-pieza" + (e.id === elegida && !huecoElegido ? " sel" : "") + (marcadas.has(e.id) ? " pisa" : "") + (gesto && gesto.movido && gesto.id === e.id ? " mueve" : ""));
       g.setAttribute("aria-pressed", String(e.id === elegida && !huecoElegido));
-      g.setAttribute("aria-label", `${e.nombre}, ${dec(e.largo)} por ${dec(e.ancho)} metros. Muévela con las flechas y gírala con la R`);
+      g.setAttribute("aria-label", `${e.nombre}, ${dec(e.largo)} por ${dec(e.ancho)} metros${e.recorte ? ", en forma de L" : ""}. Muévela con las flechas y gírala con la R`);
       g.lastChild.innerHTML = r.svg;
     });
     pintarHuecos();
@@ -641,7 +749,7 @@
     $("leyenda").hidden = !sinSitio.length;
     if (!gesto) poner($("solapes"), avisoSolapes(pisan)); // mientras se arrastra, solo el rayado
     const s = elegida && pieza(elegida), h = hueco(s, huecoElegido), campo = $("ancho-hueco");
-    $("elegida").textContent = h ? `${h.tipo === "puerta" ? "Puerta" : "Ventana"} · ${s.nombre}` : s ? `${s.nombre} · ${medidas(s)} m`
+    $("elegida").textContent = h ? `${h.tipo === "puerta" ? "Puerta" : "Ventana"} · ${s.nombre}` : s ? `${s.nombre} · ${dec(s.largo)} × ${dec(s.ancho)} m${s.recorte ? " en L" : ""}`
       : "Arrastra cada estancia a su sitio. Tócala para girarla o ponerle puertas y ventanas.";
     $("elegida").classList.toggle("cq-una", !!s);
     $("botones").hidden = !s || !!h;
@@ -657,8 +765,9 @@
   let medidoColocar = colocado();                         // quien vuelve con su distribución hecha ya se contó
   function confirmarCambio(id, esMovimiento) {
     const por = new Map(piezas.map((e) => [e.id, e]));
-    estado.estancias = estado.estancias.map((e) => { const p = por.get(e.id); return p ? Object.assign({}, e, { x: p.x, y: p.y, giro: p.giro }, p.huecos.length || e.huecos ? { huecos: p.huecos } : {}) : e; });
-    guardar();
+    estado.estancias = estado.estancias.map((e) => { const p = por.get(e.id); return p ? Object.assign({}, e, { x: p.x, y: p.y, giro: p.giro }, p.huecos.length || e.huecos ? { huecos: p.huecos } : {},
+      p.recorte && e.recorte ? { recorte: Object.assign({}, e.recorte, { esquina: p.recorte.esquina }) } : {}) : e; });
+    guardar(); verEles();
     reajustar(id); pintarEditor();
     if (esMovimiento && !propio) movidas.add(id);
     if (!medidoColocar && movidas.size >= 2) {
@@ -702,12 +811,14 @@
   }
   // Con las flechas recorre la pared; al llegar a la esquina, pasa a la siguiente
   function empujarHueco(e, h, dx, dy, paso) {
-    const m = huecoEnMuro(e, h), d = m.lado % 2 ? dy : dx;
+    const m = huecoEnMuro(e, h), w = muroDe(e, m.lado), d = w.n % 2 ? dy : dx;
     if (!d) return;
-    const tope = largoMuro(e, m.lado) - m.ancho, alFinal = d > 0 ? m.pos >= tope - 1e-6 : m.pos <= 1e-6;
-    // En la esquina: de arriba o abajo se pasa a derecha (avanzando) o izquierda; de los lados, a abajo o arriba
-    const lado = !alFinal ? m.lado : m.lado % 2 ? (d > 0 ? 2 : 0) : (d > 0 ? 1 : 3);
-    const pos = !alFinal ? m.pos + d * paso : m.lado === 1 || m.lado === 2 ? largoMuro(e, lado) : 0;
+    let lado = m.lado, pos = m.pos + d * paso;
+    if (d > 0 ? m.pos >= w.b - m.ancho - 1e-6 : m.pos <= w.a + 1e-6) {
+      const fin = d > 0 ? w.b : w.a, junto = (a, b) => Math.abs(a - b) < 1e-6; // la otra pared que empieza o acaba en esta esquina
+      const s = muros(e).find((q) => q.n % 2 !== w.n % 2 && junto(q.c, fin) && (junto(q.a, w.c) || junto(q.b, w.c)));
+      lado = s.lado; pos = junto(s.a, w.c) ? s.a : s.b;
+    }
     cambiarHueco(e, ponerEnMuro(e, h, lado, pos));
     confirmarCambio(e.id, false);
   }
@@ -725,7 +836,7 @@
   // Estancia bajo el puntero. Si hay varias, la más pequeña: así ninguna queda atrapada debajo de otra
   function bajo(ev) {
     const { x, y } = punto(ev);
-    return piezas.filter((e) => { const o = ocupa(e); return x >= e.x && x <= e.x + o.w && y >= e.y && y <= e.y + o.h; })
+    return piezas.filter((e) => partes(e).some((p) => x >= e.x + p.x && x <= e.x + p.x + p.w && y >= e.y + p.y && y <= e.y + p.y + p.h))
       .sort((a, b) => a.area - b.area)[0] || null;
   }
   function soltarGesto(cancelar) {
@@ -891,7 +1002,7 @@
   $("tabique").addEventListener("change", (ev) => { estado.tabique = Number(ev.target.value); guardar(); });
   salida.addEventListener("change", (ev) => {
     if (ev.target.name !== "cq-vista") return;
-    estado.vista = ev.target.value; guardar(); verVista();
+    estado.vista = ev.target.value; guardar(); verEles(); verVista();
   });
   const alCambiarTamano = () => { if (medirPlano()) { if (cam.auto && !gesto) ajustar(); pintarEditor(); } };
   if (window.ResizeObserver) new ResizeObserver(alCambiarTamano).observe(plano);
@@ -899,7 +1010,7 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => pintarEditor()); // los rótulos se miden con la letra ya cargada
 
   const texto = (c) => ["*Croquis de mi casa*", "Hecho con la herramienta de Euporia",
-    c.est.map((e) => `- ${e.nombre}: ${dec(e.largo)} × ${dec(e.ancho)} m = ${m2(e.area)}`).join("\n"),
+    c.est.map((e) => `- ${e.nombre}: ${cuenta(e)}`).join("\n"),
     (c.exterior ? `Interior: ${m2(c.interior)}\nExterior: ${m2(c.exterior)}\n` : "") + `*Total medido: ${m2(c.total)}*`,
     "Es un croquis de medidas, no un plano."].join("\n\n");
 
@@ -920,7 +1031,7 @@
     const el = caja.querySelector("svg"), vb = el.getAttribute("viewBox").split(" ").map(Number);
     const ancho = Math.min(parseFloat(el.style.width) || 680, 680), k = ancho / vb[2], letra = parseFloat(el.style.fontSize) || 0;
     const x = x0 + (680 - ancho) / 2, base = new DOMMatrix([k, 0, 0, k, x - vb[0] * k, y0 - vb[1] * k]);
-    el.querySelectorAll("rect, path, line, text").forEach((q) => {
+    el.querySelectorAll("path, line, text").forEach((q) => {
       const n = (a) => Number(q.getAttribute(a)) || 0, es = (c) => q.classList.contains(c);
       const t = /translate\(([^ ]+) ([^)]+)\) scale\(([^)]+)\)/.exec(q.parentNode.getAttribute("transform") || "");
       const m = t ? base.multiply(new DOMMatrix([+t[3], 0, 0, +t[3], +t[1], +t[2]])) : base;
@@ -933,11 +1044,10 @@
         return;
       }
       const suelto = new Path2D(q.tagName === "path" ? q.getAttribute("d") : undefined), camino = new Path2D();
-      if (q.tagName === "rect") suelto.rect(n("x"), n("y"), n("width"), n("height"));
       if (q.tagName === "line") { suelto.moveTo(n("x1"), n("y1")); suelto.lineTo(n("x2"), n("y2")); }
       camino.addPath(suelto, m);                          // el trazo se pinta ya en píxeles: no engorda con la escala
       if (es("cq-tapa")) { ctx.fillStyle = color.papel; ctx.fill(camino); return; }
-      if (q.tagName === "rect" && !es("ext")) { ctx.globalAlpha = 0.1; ctx.fillStyle = color.acento; ctx.fill(camino); ctx.globalAlpha = 1; }
+      if ((es("cq-p") || es("cq-r")) && !es("ext")) { ctx.globalAlpha = 0.1; ctx.fillStyle = color.acento; ctx.fill(camino); ctx.globalAlpha = 1; }
       ctx.setLineDash(es("ext") ? [6, 4] : []);
       ctx.lineWidth = es("cq-arco") ? 1 : 1.5;
       ctx.strokeStyle = es("cq-arco") ? color.suave : color.tinta;

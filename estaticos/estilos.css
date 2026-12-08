@@ -792,6 +792,21 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-fila { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 44px; gap: .6rem; align-items: end; margin: 0 0 .9rem; padding-bottom: .9rem; border-bottom: 1px dashed var(--line); }
 @media (max-width: 480px) { .cq-fila { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; } .cq-fila .cq-nombre { grid-column: 1 / -1; } }
 .cq-fila input { width: 100%; box-sizing: border-box; }
+/* Forma de L: la casilla ocupa toda la fila y, al marcarla, se abre el trozo que falta */
+.cq-fila .cq-ele { grid-column: 1 / -1; justify-self: start; display: flex; align-items: center; gap: .55rem; min-height: 44px; margin: -.3rem 0 -.6rem; font-size: .92rem; color: var(--fg-soft); cursor: pointer; }
+.cq-fila .cq-ele input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.cq-recorte { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; align-items: end; margin-top: .5rem; padding-left: .9rem; border-left: 3px solid var(--accent); }
+.cq-recorte[hidden] { display: none; }
+.cq-recorte > * { grid-column: 1 / -1; }
+.cq-recorte > .campo:not(.cq-esquina) { grid-column: auto; }
+.cq-recorte svg { flex: none; width: 90px; height: 63px; margin-right: .8rem; }
+.cq-recorte > div { display: flex; align-items: center; }
+.cq-recorte svg path { fill: none; stroke: var(--fg-soft); stroke-width: 1px; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.cq-recorte svg .cq-forma { fill: color-mix(in srgb, var(--accent) 14%, transparent); stroke: var(--fg); stroke-width: 1.5px; stroke-dasharray: none; }
+.cq-recorte p { margin: 0; font-size: .88rem; line-height: 1.4; color: var(--fg-soft); }
+.cq-recorte .cq-pega { color: var(--fg); }
+.cq-recorte .cq-pega:empty { display: none; }
+.cq-recorte select { width: 100%; }
 .cq-quitar { width: 44px; height: 44px; background: none; border: 1px solid var(--line); border-radius: 3px; color: var(--fg-soft); font-size: 1.3rem; line-height: 1; cursor: pointer; }
 .cq-quitar:hover { border-color: var(--accent); color: var(--accent); }
 .cq-fin { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1rem; margin-top: 1.2rem; }
@@ -903,6 +918,7 @@ html.cq-quieta, html.cq-quieta body { overflow: hidden; }
 .cq-imagen .btn-row { gap: .6rem; }
 .cq-tabla th { font-weight: 400; }
 .cq-tabla th small { color: var(--fg-soft); }
+.calc-tabla.cq-tabla tbody th small { display: block; }
 .cq-tabla .cq-total th, .cq-tabla .cq-total td { font-weight: 500; border-top: 2px solid var(--fg); }
 .cq-nota { margin-top: 1rem; font-size: .82rem; }
 #cq-hoja { display: none; }
