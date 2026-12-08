@@ -25,6 +25,11 @@
    euporia_croquis_otros, con el mismo formato. Cada uno lleva un id y, si la persona lo escribe, un titulo.
    Al abrir uno, el que estaba abierto pasa a la lista si tiene algo escrito (archivar). Se comprueba en cada
    guardado: así, con dos pestañas en croquis distintos, ninguno borra al otro.
+   Para abrirlo en otro dispositivo, el croquis abierto se puede meter entero en un enlace (#c=…, aEnlace y
+   deEnlace). Lo que va detrás de # no llega al servidor, y se quita de la dirección nada más leerlo, antes de
+   que medicion.js cargue nada: las medidas no pueden acabar en Analytics. Es una copia: no se actualiza sola.
+   Al abrirlo no se pisa nada: el que estaba pasa a la lista, y un enlace ya abierto no se repite.
+   Los enlaces enviados tienen que seguir abriéndose: si cambia su formato, sube la versión y conserva la anterior.
    Formato guardado: { v: 2, id, titulo, tabique, vista, estancias: [{ id, nombre, largo,
    ancho, x, y, giro, huecos, recorte }] }. huecos es opcional: [{ id, tipo: "puerta" o
    "ventana", lado, pos, ancho, bisagra, abre }], con lado 0 arriba, 1 derecha,
@@ -82,6 +87,10 @@
    Casos de prueba de los varios croquis (a y b, con medidas, e ids "a" y "b"):
    - C.archivar(a, [], a) → null (nada que cambiar). C.archivar(a, [b], b) → [a]. C.archivar(a, null, { id: "n" }) → [a].
    - Uno sin título ni medidas no se guarda: C.archivar({ id: "v", estancias: [{ nombre: "Salón" }] }, [b], b) → [].
+
+   Casos de prueba del enlace:
+   - C.deEnlace(C.aEnlace(a)) → las mismas estancias, posiciones, huecos, recortes, separación y título que a.
+   - Cortado, vacío o con otra cosa dentro → null.
    ===================================================================== */
 (() => {
   "use strict";
@@ -362,7 +371,40 @@
     const nueva = (sale ? [sale] : []).concat(lista.filter((c) => c.id !== abierto.id && !(sale && c.id === sale.id)));
     return sale || nueva.length !== lista.length ? nueva : null;
   }
-  window.EuporiaCroquis = { calcular, medida, migrar, archivar, colocarInicial, encajar, solapes, totales, girar, huecoEnMuro, moverHueco, fondoHueco, huecoNuevo };
+  // Croquis → texto para el enlace: listas sin nombres de campo, en base64 apto para direcciones.
+  // Acaba siempre en 0: si acabara en guion, algunas aplicaciones lo dejarían fuera del enlace
+  const MAX_ESTANCIAS = 80, MAX_HUECOS = 40, MAX_METROS = 1000;
+  function aEnlace(croquis) {
+    const c = migrar(croquis), n = (v) => Math.round(v * 1000) / 1000;
+    const datos = [1, c.titulo || "", c.tabique, c.estancias.map((e) => [e.nombre, e.largo, e.ancho, puesta(e) ? n(e.x) : null, puesta(e) ? n(e.y) : null, e.giro ? 1 : 0,
+      e.recorte ? [e.recorte.largo, e.recorte.ancho, e.recorte.esquina] : 0,
+      (e.huecos || []).map((h) => [h.tipo === "puerta" ? 0 : 1, h.lado, n(h.pos), n(h.ancho), h.bisagra === "fin" ? 1 : 0, h.abre === "fuera" ? 1 : 0])])];
+    const bytes = new TextEncoder().encode(JSON.stringify(datos));
+    let t = "";
+    bytes.forEach((b) => { t += String.fromCharCode(b); });
+    return btoa(t).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") + "0";
+  }
+  // Al revés. Un enlace lo puede escribir cualquiera: solo se cogen los datos conocidos, con su tipo y sus límites
+  function deEnlace(t) {
+    try {
+      if (!/^[\w-]+0$/.test(t)) return null;
+      const b = atob(t.slice(0, -1).replace(/-/g, "+").replace(/_/g, "/"));
+      const d = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(b, (l) => l.charCodeAt(0))));
+      if (!Array.isArray(d) || d[0] !== 1 || !Array.isArray(d[3])) return null;
+      const txt = (v) => (typeof v === "string" || numero(v) ? String(v).slice(0, 60) : ""), cabe = (v) => numero(v) && Math.abs(v) <= MAX_METROS;
+      const estancias = d[3].filter(Array.isArray).slice(0, MAX_ESTANCIAS).map((e) => {
+        const bien = cabe(e[3]) && cabe(e[4]), s = { nombre: txt(e[0]), largo: txt(e[1]), ancho: txt(e[2]), x: bien ? e[3] : null, y: bien ? e[4] : null, giro: e[5] === 1 ? 90 : 0 };
+        if (Array.isArray(e[6])) s.recorte = { largo: txt(e[6][0]), ancho: txt(e[6][1]), esquina: e[6][2] };
+        const h = (Array.isArray(e[7]) ? e[7] : []).filter((q) => Array.isArray(q) && cabe(q[2]) && cabe(q[3])).slice(0, MAX_HUECOS);
+        if (h.length) s.huecos = h.map((q) => (q[0] === 0 ? { tipo: "puerta", lado: q[1], pos: q[2], ancho: q[3], bisagra: q[4] === 1 ? "fin" : "inicio", abre: q[5] === 1 ? "fuera" : "dentro" }
+          : { tipo: "ventana", lado: q[1], pos: q[2], ancho: q[3] }));
+        return s;
+      });
+      const c = migrar(Object.assign({ tabique: d[2], estancias }, txt(d[1]) ? { titulo: txt(d[1]).slice(0, 40) } : null));
+      return conDatos(c) ? c : null;
+    } catch (e) { return null; }
+  }
+  window.EuporiaCroquis = { calcular, medida, migrar, archivar, aEnlace, deEnlace, colocarInicial, encajar, solapes, totales, girar, huecoEnMuro, moverHueco, fondoHueco, huecoNuevo };
   if (!form || !salida) return;
 
   /* ---------- Utilidades ---------- */
@@ -667,6 +709,8 @@
     estado = preparado(c);
     estado.vista = colocado() ? "colocar" : "estancias";
     elegida = huecoElegido = null; movidas.clear(); cam.auto = true;
+    const ejemplo = document.querySelector(".cq-muestra-movil");
+    if (ejemplo && conDatos(estado)) ejemplo.remove();
     montar(); pintar();
     form.querySelector("[data-dicho]").textContent = dicho;
     form.scrollIntoView({ block: "start" });
@@ -1255,6 +1299,53 @@
     }
   });
 
+  /* ---------- Enlace para abrirlo en otro dispositivo ---------- */
+  const ventanaEnlace = document.createElement("dialog"), enE = (q) => ventanaEnlace.querySelector(q);
+  ventanaEnlace.className = "cq-imagen";
+  ventanaEnlace.setAttribute("aria-labelledby", "cq-enlace-t");
+  ventanaEnlace.innerHTML = `<h2 id="cq-enlace-t">Abrir en otro dispositivo</h2>
+    <p>Este enlace lleva dentro el croquis, tal como está ahora. Envíatelo por WhatsApp o por correo y ábrelo en el otro dispositivo.</p>
+    <p>Quien tenga el enlace puede ver el croquis y sus medidas. Si después cambias algo, crea otro: el anterior no se actualiza.</p>
+    <label class="campo"><span>Enlace</span><input type="text" readonly data-url></label>
+    <p data-como role="status"></p>
+    <div class="btn-row"><button class="btn" type="button" data-enviar>Compartir enlace</button><button class="btn" type="button" data-copiar>Copiar enlace</button><button class="btn ghost" type="button" data-cerrar>Cerrar</button></div>`;
+  document.body.appendChild(ventanaEnlace);
+  function verEnlace() {
+    enE("[data-url]").value = location.origin + location.pathname + "#c=" + aEnlace(estado);
+    enE("[data-como]").textContent = "";
+    enE("[data-enviar]").hidden = !navigator.share;
+    enE("[data-copiar]").classList.toggle("ghost", !!navigator.share);
+    ventanaEnlace.showModal();
+  }
+  ventanaEnlace.addEventListener("close", () => { enE("[data-url]").value = ""; });
+  ventanaEnlace.addEventListener("click", async (ev) => {
+    const url = enE("[data-url]"), di = (t) => { enE("[data-como]").textContent = t; };
+    if (ev.target === ventanaEnlace || ev.target.closest("[data-cerrar]")) ventanaEnlace.close();
+    else if (ev.target === url) url.select();
+    else if (ev.target.closest("[data-enviar]")) {
+      navigator.share({ title: titular("Croquis de mi casa"), url: url.value }).catch((e) => { if (e && e.name !== "AbortError") di("No se ha podido abrir el menú de compartir. Copia el enlace y pégalo en un mensaje."); });
+    } else if (ev.target.closest("[data-copiar]")) {
+      try { await navigator.clipboard.writeText(url.value); di("Enlace copiado. Pégalo en un mensaje."); } catch (e) { url.focus(); url.select(); di("No se ha podido copiar solo. El enlace está seleccionado: cópialo tú."); }
+    }
+  });
+  // Identificador fijo para cada enlace: abrirlo dos veces no hace dos copias
+  const idEnlace = (t) => { let a = 5381, b = 52711; for (const l of t) { const n = l.charCodeAt(0); a = (a * 33 ^ n) >>> 0; b = (b * 31 + n) >>> 0; } return "l" + a.toString(36) + b.toString(36); };
+  function recibir() {
+    const m = /^#c=(.*)$/.exec(location.hash);
+    if (!m) return;
+    history.replaceState(history.state, "", location.pathname + location.search);   // lo primero: que las medidas no queden en la dirección
+    [ventana, ventanaEnlace].forEach((v) => { if (v.open) v.close(); });
+    if (ampliado) ampliar(false);
+    if (propio) { estado = propio; propio = null; }
+    const c = deEnlace(m[1]);
+    if (!c) { cambiar(estado, "Este enlace está incompleto o no es de un croquis. Pide que te lo envíen otra vez."); return; }
+    const id = idEnlace(m[1]), lista = [store.get(CLAVE)].concat(store.get(OTROS) || []).filter((o) => o && o.id);
+    const igual = lista.find((o) => aEnlace(o) === m[1]), abierto = lista.find((o) => o.id === id);
+    if (igual || abierto) { cambiar(igual || abierto, igual ? "Este croquis ya lo tienes en este dispositivo. Aquí está." : "Este enlace ya lo habías abierto. Aquí está el croquis, con los cambios que has hecho."); return; }
+    const queda = conDatos(estado);
+    cambiar(Object.assign(c, { id }), "Has abierto el croquis del enlace. Es una copia: si la cambias, la original sigue igual." + (queda ? ` «${nombreDe(estado)}» está en «Otros croquis guardados».` : ""));
+  }
+
   estado.vista = colocado() ? "colocar" : "estancias";    // quien ya ha colocado algo vuelve a su distribución
   montar();
   // Sin medidas, el ejemplo se ve desde el principio: junto al formulario en pantallas anchas y encima en el móvil (estilos.css)
@@ -1314,6 +1405,7 @@
       const t = texto(ultimo);
       if (b.hasAttribute("data-imprimir")) { preparar(); window.print(); }
       if (b.hasAttribute("data-imagen")) verImagen();
+      if (b.hasAttribute("data-enlace")) verEnlace();
       if (b.hasAttribute("data-compartir")) window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener");
       if (b.hasAttribute("data-euporia") && SITE.whatsapp) {
         window.open(`https://wa.me/${SITE.whatsapp}?text=` + encodeURIComponent("Hola, he hecho el croquis de mi casa con la herramienta de Euporia y necesito un plano a escala:\n\n" + t), "_blank", "noopener");
@@ -1321,5 +1413,8 @@
     });
   }
   pintar();
+  recibir();
+  // Un enlace pegado con la página ya abierta. «popstate» llega antes que «hashchange» y antes de que lo mire la medición
+  ["popstate", "hashchange"].forEach((n) => window.addEventListener(n, recibir));
 })();
 // FIN DE ARCHIVO · croquis.js

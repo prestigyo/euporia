@@ -935,6 +935,9 @@ html.cq-quieta, html.cq-quieta body { overflow: hidden; }
 .cq-imagen img { width: 100%; max-height: 44vh; object-fit: contain; background: var(--bg-2); border: 1px solid var(--line); }
 .cq-imagen p { margin: .9rem 0; font-size: .92rem; line-height: 1.45; color: var(--fg-soft); }
 .cq-imagen .btn-row { gap: .6rem; }
+.cq-imagen [data-como]:empty { display: none; }
+.cq-imagen .campo input { width: 100%; box-sizing: border-box; text-overflow: ellipsis; }
+.cq-imagen .campo + .btn-row, .cq-imagen .campo + p:empty + .btn-row { margin-top: 1rem; }
 .cq-tabla th { font-weight: 400; }
 .cq-tabla th small { color: var(--fg-soft); }
 .calc-tabla.cq-tabla tbody th small { display: block; }
