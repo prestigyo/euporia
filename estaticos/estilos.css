@@ -804,7 +804,8 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-recorte svg path { fill: none; stroke: var(--fg-soft); stroke-width: 1px; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
 .cq-recorte svg .cq-forma { fill: color-mix(in srgb, var(--accent) 14%, transparent); stroke: var(--fg); stroke-width: 1.5px; stroke-dasharray: none; }
 .cq-recorte p { margin: 0; font-size: .88rem; line-height: 1.4; color: var(--fg-soft); }
-.cq-recorte .cq-pega { color: var(--fg); }
+.cq-recorte .cq-pega { font-weight: 500; color: var(--fg); }
+.cq-fila input.cq-pide { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .cq-recorte .cq-pega:empty { display: none; }
 .cq-recorte select { width: 100%; }
 .cq-quitar { width: 44px; height: 44px; background: none; border: 1px solid var(--line); border-radius: 3px; color: var(--fg-soft); font-size: 1.3rem; line-height: 1; cursor: pointer; }

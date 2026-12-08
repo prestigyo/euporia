@@ -388,17 +388,17 @@
     return `<fieldset class="cq-fila" data-fila data-id="${esc(f.id || idNuevo())}">
       <legend class="sr-only">Estancia</legend>
       <label class="campo cq-nombre"><span>Estancia</span><input type="text" name="nombre" list="cq-sugeridas" autocomplete="off" value="${esc(f.nombre || "")}" placeholder="Salón" id="cq-n-${i}"></label>
-      <label class="campo"><span>Largo <small>(m)</small></span><input type="text" inputmode="decimal" name="largo" autocomplete="off" value="${esc(f.largo || "")}" placeholder="4,20"></label>
-      <label class="campo"><span>Ancho <small>(m)</small></span><input type="text" inputmode="decimal" name="ancho" autocomplete="off" value="${esc(f.ancho || "")}" placeholder="3,10"></label>
+      <label class="campo"><span>Largo <span data-total-de hidden>total </span><small>(m)</small></span><input type="text" inputmode="decimal" name="largo" autocomplete="off" value="${esc(f.largo || "")}"></label>
+      <label class="campo"><span>Ancho <span data-total-de hidden>total </span><small>(m)</small></span><input type="text" inputmode="decimal" name="ancho" autocomplete="off" value="${esc(f.ancho || "")}"></label>
       <button class="cq-quitar" type="button" data-quitar aria-label="Quitar esta estancia" title="Quitar">×</button>
       <label class="cq-ele"><input type="checkbox" name="ele"${f.recorte ? " checked" : ""}><span>Tiene forma de L</span></label>
       <div class="cq-recorte" data-recorte${f.recorte ? "" : " hidden"}>
+        <p class="cq-pega" data-pega aria-live="polite"></p>
         <div><svg viewBox="0 0 100 70" aria-hidden="true"><path class="cq-falta"/><path class="cq-forma"/></svg>
         <p>Arriba, el largo y el ancho totales, como si fuera un rectángulo. Aquí, el trozo que le falta.</p></div>
-        <label class="campo"><span>Largo que falta <small>(m)</small></span><input type="text" inputmode="decimal" name="falta-largo" autocomplete="off" value="${esc(r.largo || "")}" placeholder="1,50"></label>
-        <label class="campo"><span>Ancho que falta <small>(m)</small></span><input type="text" inputmode="decimal" name="falta-ancho" autocomplete="off" value="${esc(r.ancho || "")}" placeholder="1,20"></label>
+        <label class="campo"><span>Largo que falta <small>(m)</small></span><input type="text" inputmode="decimal" name="falta-largo" autocomplete="off" value="${esc(r.largo || "")}"></label>
+        <label class="campo"><span>Ancho que falta <small>(m)</small></span><input type="text" inputmode="decimal" name="falta-ancho" autocomplete="off" value="${esc(r.ancho || "")}"></label>
         <label class="campo cq-esquina"><span>Esquina que falta en el dibujo</span><select name="falta-esquina">${ESQUINAS.map((t, n) => `<option value="${n}"${n === r.esquina ? " selected" : ""}>${t}</option>`).join("")}</select></label>
-        <p class="cq-pega" data-pega aria-live="polite"></p>
       </div>
     </fieldset>`;
   }
@@ -433,6 +433,8 @@
     form.querySelectorAll("[data-fila]").forEach((el) => {
       const e = por.get(el.dataset.id), r = e && e.recorte, q = (n) => el.querySelector(n);
       q("[data-recorte]").hidden = !r;
+      el.querySelectorAll("[data-total-de]").forEach((s) => { s.hidden = !r; });
+      ["largo", "ancho"].forEach((n) => q(`[name="${n}"]`).classList.toggle("cq-pide", !!r && !medida(e[n])));
       if (!r) { el.dataset.giro = 0; return; }
       const g = estado.vista === "colocar" && e.giro === 90 ? 90 : 0, bien = recorteDe(e);
       el.dataset.giro = g / 90;
@@ -442,8 +444,9 @@
       const o = ocupa(m), k = Math.min(96 / o.w, 66 / o.h), en = (d) => { q(d).setAttribute("transform", `translate(${50 - o.w * k / 2} ${35 - o.h * k / 2}) scale(${k})`); return q(d); };
       en(".cq-forma").setAttribute("d", contorno(m, 0, 0));
       en(".cq-falta").setAttribute("d", `M0 0H${o.w}V${o.h}H0Z`);
-      const hay = medida(e.largo) && medida(e.ancho), falta = !medida(r.largo) || !medida(r.ancho);
-      const pega = bien || !hay ? "" : falta ? "Sin estas dos medidas, se cuenta como un rectángulo." : "El trozo que falta tiene que ser menor que la estancia, a lo largo y a lo ancho. Revisa las medidas.";
+      const sin = ["largo", "ancho"].filter((n) => !medida(e[n])), falta = !medida(r.largo) || !medida(r.ancho);
+      const pega = sin.length ? `Escribe arriba el ${sin.join(" y el ")} ${sin.length > 1 ? "totales" : "total"}. Sin ${sin.length > 1 ? "esas medidas" : "esa medida"}, la estancia no sale en el dibujo.`
+        : bien ? "" : falta ? "Sin estas dos medidas, se cuenta como un rectángulo." : "El trozo que falta tiene que ser menor que la estancia, a lo largo y a lo ancho. Revisa las medidas.";
       if (q("[data-pega]").textContent !== pega) q("[data-pega]").textContent = pega;
     });
   }
@@ -1186,7 +1189,15 @@
   $("muestra").innerHTML = muestra();
   if (!estado.estancias.some(visible)) form.insertAdjacentHTML("beforebegin", `<div class="cq-muestra-movil">${muestra()}</div>`);
   form.addEventListener("input", pintar);
-  form.addEventListener("submit", (e) => { e.preventDefault(); pintar(); salida.focus(); salida.scrollIntoView({ behavior: "smooth", block: "start" }); });
+  form.addEventListener("submit", (e) => { e.preventDefault(); pintar();
+    // Una L a medias, con el trozo escrito y sin su largo o su ancho, no se dibuja: se lleva a la persona a lo que falta
+    const coja = estado.estancias.find((q) => q.recorte && (q.recorte.largo.trim() || q.recorte.ancho.trim() || medida(q.largo) || medida(q.ancho)) && !(medida(q.largo) && medida(q.ancho)));
+    if (coja) {
+      const campo = Array.from(form.querySelectorAll("[data-fila]")).find((el) => el.dataset.id === coja.id).querySelector(".cq-pide");
+      campo.scrollIntoView({ block: "center" }); campo.focus({ preventScroll: true });
+      return;
+    }
+    salida.focus(); salida.scrollIntoView({ behavior: "smooth", block: "start" }); });
   form.addEventListener("click", (e) => {
     const filas = form.querySelector("[data-filas]");
     if (e.target.closest("[data-anadir]")) {
