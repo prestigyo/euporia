@@ -805,6 +805,65 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-svg .cq-tn { font-weight: 500; }
 .cq-svg .cq-tm { font-size: .85em; fill: var(--fg-soft); }
 .cq-svg .cq-esc line { stroke: var(--fg); stroke-width: .05; }
+/* Las dos vistas del dibujo */
+.cq-vistas { display: flex; margin: 0 0 1rem; padding: 0; border: 1px solid var(--line); border-radius: 3px; }
+.cq-vistas label { flex: 1; position: relative; cursor: pointer; }
+.cq-vistas input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.cq-vistas span { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: .4rem .6rem; font-size: .92rem; line-height: 1.2; text-align: center; color: var(--fg-soft); }
+.cq-vistas input:checked + span { background: var(--accent); color: var(--on-accent); font-weight: 500; }
+.cq-vistas input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* Editor «Colocar en su sitio». Los trazos van en píxeles: no engordan con el zoom */
+.cq-editor { padding: 0 0 1rem; }
+.cq-cab { display: none; }
+/* Alto fijo con y sin botones y fuera del anclaje de scroll: si no, el lienzo se movería al empezar a arrastrar */
+.cq-barra { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; height: 60px; margin-bottom: .5rem; overflow-anchor: none; }
+.cq-barra p { min-width: 0; max-width: 100%; margin: 0; font-size: .92rem; line-height: 1.35; }
+.cq-barra .cq-una { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cq-barra > div { display: flex; flex: none; gap: .5rem; }
+@media (max-width: 600px) { .cq-barra { flex-direction: column; align-items: flex-start; justify-content: center; height: 84px; } }
+.cq-editor .btn { min-height: 44px; min-width: 44px; padding: .4rem .9rem; font-size: .9rem; }
+.cq-plano { height: clamp(320px, 62vh, 560px); background: var(--bg-2); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+.cq-plano .cq-mapa { width: 100%; height: 100%; cursor: grab; }
+.cq-plano.moviendo .cq-mapa, .cq-plano.moviendo .cq-pieza { cursor: grabbing; }
+.cq-mapa { display: block; max-width: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.cq-mapa path, .cq-mapa rect { vector-effect: non-scaling-stroke; }
+.cq-mapa text { fill: var(--fg); text-anchor: middle; font-family: var(--sans); pointer-events: none; }
+.cq-mapa .cq-tn { font-weight: 500; }
+.cq-mapa .cq-tl { fill: var(--fg-soft); }
+.cq-c05, .cq-c1 { fill: none; stroke: var(--fg); stroke-width: 1px; opacity: .05; pointer-events: none; }
+.cq-c1 { opacity: .11; }
+.cq-p { fill: color-mix(in srgb, var(--accent) 10%, transparent); stroke: var(--fg); stroke-width: 1.5px; }
+.cq-p.ext { fill: transparent; stroke-dasharray: 6 4; }
+.cq-pieza { cursor: grab; outline: none; }
+.cq-pieza, .cq-pieza * { touch-action: none; }
+.cq-pieza.sel .cq-p { stroke: var(--accent); stroke-width: 3px; }
+.cq-pieza:focus-visible .cq-p { stroke: var(--accent); stroke-width: 4px; }
+.cq-pieza.mueve .cq-p { fill: color-mix(in srgb, var(--accent) 22%, transparent); }
+.cq-raya { display: none; fill: url(#cq-rayas); pointer-events: none; }
+.cq-pieza.pisa .cq-raya { display: inline; }
+#cq-rayas path { fill: none; stroke: var(--accent); stroke-width: 1px; opacity: .45; vector-effect: none; }
+.cq-guia { fill: none; stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 5 4; pointer-events: none; }
+.cq-metro { pointer-events: none; }
+.cq-metro path { fill: none; stroke: var(--fg); stroke-width: 1.5px; }
+.cq-mapa .cq-metro text { text-anchor: start; fill: var(--fg-soft); }
+.cq-zoom { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+.cq-leyenda { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; margin: .7rem 0 0; padding: 0; list-style: none; font-size: .88rem; overflow-wrap: anywhere; }
+.cq-leyenda b { font-weight: 500; color: var(--accent); }
+.cq-solapes p { margin: .8rem 0 0; padding: .7rem .9rem; background: var(--bg-2); border-left: 3px solid var(--accent); font-size: .92rem; line-height: 1.45; }
+.cq-ajustes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1.5rem; margin-top: 1rem; }
+.cq-ajustes select { max-width: 8rem; }
+.cq-ajustes .cq-enlace { color: var(--accent); }
+/* A pantalla completa: por encima de la cabecera y del aviso de cookies */
+.cq-ampliado { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: var(--bg); overscroll-behavior: contain; touch-action: none;
+  padding: max(.6rem, env(safe-area-inset-top)) max(.7rem, env(safe-area-inset-right)) max(.6rem, env(safe-area-inset-bottom)) max(.7rem, env(safe-area-inset-left)); }
+.cq-ampliado .cq-cab { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.cq-ampliado .cq-cab p { margin: 0; font-family: var(--serif); font-size: 1.4rem; line-height: 1.1; }
+.cq-ampliado .cq-plano { flex: 1 1 0; height: auto; min-height: 0; }
+.cq-ampliado .cq-mapa { touch-action: none; }
+.cq-ampliado .cq-leyenda { max-height: 4.2rem; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.cq-ampliado .cq-solapes { max-height: 6rem; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.cq-ampliado .cq-ajustes, .cq-ampliado [data-ampliar] { display: none; }
+html.cq-quieta, html.cq-quieta body { overflow: hidden; }
 .cq-tabla th { font-weight: 400; }
 .cq-tabla th small { color: var(--fg-soft); }
 .cq-tabla .cq-total th, .cq-tabla .cq-total td { font-weight: 500; border-top: 2px solid var(--fg); }
@@ -818,7 +877,10 @@ a.card-link:hover { border-color: var(--accent); }
   #cq-hoja .cq-h-cab { border-bottom: 2px solid #7a5c0e; padding-bottom: .5rem; margin-bottom: 1rem; }
   #cq-hoja .cq-h-cab p { margin: 0; color: #555; }
   #cq-hoja .cq-h-marca { font: italic 500 12pt var(--serif); color: #7a5c0e; }
+  html.cq-quieta, html.cq-quieta body { overflow: visible; }
   #cq-hoja .cq-svg { max-height: 150mm; margin-bottom: 1rem; }
+  #cq-hoja .cq-mapa { height: auto; margin: 0 auto 1rem; break-inside: avoid; }
+  #cq-hoja .cq-leyenda { margin: 0 0 1rem; font-size: 10pt; }
   #cq-hoja table { width: 100%; border-collapse: collapse; font-size: 10pt; }
   #cq-hoja th, #cq-hoja td { border-bottom: 1px solid #ccc; padding: .3rem .4rem; text-align: right; color: #111; }
   #cq-hoja th:first-child { text-align: left; }
