@@ -895,6 +895,12 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-ampliado .cq-solapes { max-height: 6rem; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 .cq-ampliado .cq-ajustes, .cq-ampliado [data-ampliar] { display: none; }
 html.cq-quieta, html.cq-quieta body { overflow: hidden; }
+/* Ventana con la imagen del croquis */
+.cq-imagen { padding: 1.2rem; background: var(--bg); color: var(--fg); }
+.cq-imagen h2 { margin-bottom: .8rem; font-size: 1.6rem; }
+.cq-imagen img { width: 100%; max-height: 44vh; object-fit: contain; background: var(--bg-2); border: 1px solid var(--line); }
+.cq-imagen p { margin: .9rem 0; font-size: .92rem; line-height: 1.45; color: var(--fg-soft); }
+.cq-imagen .btn-row { gap: .6rem; }
 .cq-tabla th { font-weight: 400; }
 .cq-tabla th small { color: var(--fg-soft); }
 .cq-tabla .cq-total th, .cq-tabla .cq-total td { font-weight: 500; border-top: 2px solid var(--fg); }

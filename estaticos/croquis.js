@@ -15,7 +15,8 @@
    el paso «Pedir un plano a escala».
    Las medidas y las posiciones se guardan solo en el navegador (localStorage,
    clave euporia_croquis) y no se envían. Los botones de WhatsApp abren el texto
-   escrito y la persona decide si lo manda.
+   escrito y la persona decide si lo manda. La imagen del croquis (PNG) también se
+   crea en el navegador: se comparte con el menú del dispositivo o se guarda.
    Formato guardado: { v: 2, tabique, vista, estancias: [{ id, nombre, largo,
    ancho, x, y, giro, huecos }] }. huecos es opcional: [{ id, tipo: "puerta" o
    "ventana", lado, pos, ancho, bisagra, abre }], con lado 0 arriba, 1 derecha,
@@ -396,9 +397,9 @@
   }
 
   // Para la hoja impresa y el ejemplo: sin cuadrícula ni selección
-  function dibujoColocado(piezas) {
+  function dibujoColocado(piezas, altoMax) {
     const haciaFuera = piezas.flatMap((e) => (e.huecos || []).filter((h) => h.abre === "fuera").map((h) => h.ancho + PARED));
-    const l = limites(piezas), borde = Math.max(0.2, ...haciaFuera), escala = Math.min(680 / (l.w + borde * 2), 500 / (l.h + borde * 2), 110);
+    const l = limites(piezas), borde = Math.max(0.2, ...haciaFuera), escala = Math.min(680 / (l.w + borde * 2), (altoMax || 500) / (l.h + borde * 2), 110);
     const pie = 30 / escala, sinSitio = [];
     const dentro = piezas.map((e) => {
       const o = ocupa(e), r = rotulo(e, escala);
@@ -911,6 +912,112 @@
       <p class="cq-h-nota">Hecho con la herramienta de croquis de Euporia: ${esc(location.origin + location.pathname)}</p>`;
   }
 
+  /* ---------- Imagen del croquis (PNG) ----------
+     Pasa a un lienzo el mismo SVG de la hoja impresa, con la letra de la página y siempre en tono claro. */
+  function pintarSvg(ctx, marca, x0, y0, color) {
+    const caja = document.createElement("div");
+    caja.innerHTML = marca;
+    const el = caja.querySelector("svg"), vb = el.getAttribute("viewBox").split(" ").map(Number);
+    const ancho = Math.min(parseFloat(el.style.width) || 680, 680), k = ancho / vb[2], letra = parseFloat(el.style.fontSize) || 0;
+    const x = x0 + (680 - ancho) / 2, base = new DOMMatrix([k, 0, 0, k, x - vb[0] * k, y0 - vb[1] * k]);
+    el.querySelectorAll("rect, path, line, text").forEach((q) => {
+      const n = (a) => Number(q.getAttribute(a)) || 0, es = (c) => q.classList.contains(c);
+      const t = /translate\(([^ ]+) ([^)]+)\) scale\(([^)]+)\)/.exec(q.parentNode.getAttribute("transform") || "");
+      const m = t ? base.multiply(new DOMMatrix([+t[3], 0, 0, +t[3], +t[1], +t[2]])) : base;
+      if (q.tagName === "text") {
+        const px = (n("font-size") || letra * (es("cq-tm") ? 0.85 : 1)) * m.a, pos = m.transformPoint({ x: n("x"), y: n("y") });
+        ctx.font = `${es("cq-tn") ? 500 : 400} ${px}px ${color.sans}`;
+        ctx.fillStyle = es("cq-tn") ? color.tinta : color.suave;
+        ctx.textAlign = q.closest(".cq-metro, .cq-esc") ? "left" : "center";
+        ctx.fillText(q.textContent, pos.x, pos.y);
+        return;
+      }
+      const suelto = new Path2D(q.tagName === "path" ? q.getAttribute("d") : undefined), camino = new Path2D();
+      if (q.tagName === "rect") suelto.rect(n("x"), n("y"), n("width"), n("height"));
+      if (q.tagName === "line") { suelto.moveTo(n("x1"), n("y1")); suelto.lineTo(n("x2"), n("y2")); }
+      camino.addPath(suelto, m);                          // el trazo se pinta ya en píxeles: no engorda con la escala
+      if (es("cq-tapa")) { ctx.fillStyle = color.papel; ctx.fill(camino); return; }
+      if (q.tagName === "rect" && !es("ext")) { ctx.globalAlpha = 0.1; ctx.fillStyle = color.acento; ctx.fill(camino); ctx.globalAlpha = 1; }
+      ctx.setLineDash(es("ext") ? [6, 4] : []);
+      ctx.lineWidth = es("cq-arco") ? 1 : 1.5;
+      ctx.strokeStyle = es("cq-arco") ? color.suave : color.tinta;
+      ctx.stroke(camino);
+    });
+    ctx.setLineDash([]);
+    return { alto: vb[3] * k, leyenda: Array.from(caja.querySelectorAll(".cq-leyenda li")).map((l) => l.textContent) };
+  }
+  async function crearImagen(c) {
+    const v = getComputedStyle(document.documentElement), tok = (t) => v.getPropertyValue(t).trim();
+    const color = { papel: tok("--paper"), tinta: tok("--ink"), suave: tok("--ink-soft"), acento: tok("--slate"), sans: tok("--sans") }, serif = tok("--serif");
+    if (document.fonts) await Promise.all([`400 20px ${color.sans}`, `500 20px ${color.sans}`, `500 20px ${serif}`].map((f) => document.fonts.load(f).catch(() => null)));
+    const marca = colocado() ? dibujoColocado(piezas, 800) : dibujo(c.est), W = 720, M = 20;
+    const lienzo = document.createElement("canvas"), ctx = lienzo.getContext("2d");
+    // Se recorre dos veces: la primera solo para saber cuánto mide de alto
+    const componer = () => {
+      const linea = (t, px, y, o) => { ctx.font = `${o.peso || 400} ${px}px ${o.letra || color.sans}`; ctx.fillStyle = o.color || color.suave; ctx.textAlign = "left"; ctx.fillText(t, o.x || M, y, W - M - (o.x || M)); };
+      linea("Croquis de mi casa", 34, 50, { peso: 500, letra: serif, color: color.tinta });
+      linea(`${c.est.length} ${c.est.length === 1 ? "estancia" : "estancias"} · ${m2(c.total)} medidos${c.exterior ? ` (${m2(c.exterior)} de exterior)` : ""}`, 17, 78, {});
+      const d = pintarSvg(ctx, marca, M, 104, color);
+      let x = M, y = 104 + d.alto + 26;
+      d.leyenda.forEach((t) => {
+        ctx.font = `400 15px ${color.sans}`;
+        const w = ctx.measureText(t).width;
+        if (x > M && x + w > W - M) { x = M; y += 23; }
+        linea(t, 15, y, { x, color: color.tinta });
+        x += w + 22;
+      });
+      if (d.leyenda.length) y += 32;
+      linea(colocado() ? "Distribución aproximada. Es un croquis de medidas, no un plano." : "Estancias a la misma escala, no en su sitio. Es un croquis de medidas, no un plano.", 14, y, {});
+      linea("Hecho con la herramienta de croquis de euporia.es", 14, y + 21, {});
+      return y + 42;
+    };
+    lienzo.width = lienzo.height = 1;
+    const H = Math.ceil(componer()), f = Math.min(2, Math.sqrt(14e6 / (W * H)));   // algunos móviles no admiten lienzos mayores
+    lienzo.width = Math.round(W * f); lienzo.height = Math.round(H * f);
+    ctx.scale(f, f);
+    ctx.fillStyle = color.papel; ctx.fillRect(0, 0, W, H);
+    componer();
+    return new Promise((si, no) => lienzo.toBlob((b) => (b ? si(b) : no(new Error("sin imagen"))), "image/png"));
+  }
+
+  // Ventana con la imagen ya hecha: se ve antes de enviarla y el menú de compartir se abre justo al pulsar
+  const ventana = document.createElement("dialog");
+  ventana.className = "cq-imagen";
+  ventana.setAttribute("aria-labelledby", "cq-imagen-t");
+  ventana.innerHTML = `<h2 id="cq-imagen-t">Imagen de tu croquis</h2><img alt="Croquis de tu casa, con el dibujo y las medidas de cada estancia">
+    <p data-como></p><div class="btn-row"><button class="btn" type="button" data-enviar>Compartir</button><a class="btn" data-bajar download="croquis-de-mi-casa.png">Guardar imagen</a><button class="btn ghost" type="button" data-cerrar>Cerrar</button></div>`;
+  document.body.appendChild(ventana);
+  const enV = (q) => ventana.querySelector(q);
+  let archivo = null, creando = false;
+  async function verImagen() {
+    if (creando || !ultimo) return;
+    creando = true;
+    try {
+      archivo = new File([await crearImagen(ultimo)], "croquis-de-mi-casa.png", { type: "image/png" });
+      const url = URL.createObjectURL(archivo);
+      let puede = false;
+      try { puede = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [archivo] })); } catch (e) { /* no deja compartir archivos */ }
+      enV("img").src = url;
+      enV("[data-bajar]").href = url;
+      enV("[data-bajar]").classList.toggle("ghost", puede);
+      enV("[data-enviar]").hidden = !puede;
+      enV("[data-como]").textContent = (puede ? "Pulsa «Compartir» y elige WhatsApp o la aplicación que quieras." : "Guarda la imagen y adjúntala en WhatsApp o en un correo.")
+        + " Se ha creado en tu dispositivo: no se envía a ningún sitio si no lo haces tú.";
+      ventana.showModal();
+    } catch (e) {
+      window.alert("No se ha podido crear la imagen en este navegador. Puedes usar «Imprimir o guardar en PDF».");
+    } finally { creando = false; }
+  }
+  ventana.addEventListener("close", () => { URL.revokeObjectURL(enV("img").src); enV("img").removeAttribute("src"); archivo = null; });
+  ventana.addEventListener("click", (ev) => {
+    if (ev.target === ventana || ev.target.closest("[data-cerrar]")) ventana.close();
+    else if (ev.target.closest("[data-enviar]") && archivo) {
+      navigator.share({ files: [archivo] }).catch((e) => {
+        if (e && e.name !== "AbortError") enV("[data-como]").textContent = "No se ha podido abrir el menú de compartir. Guarda la imagen y adjúntala en WhatsApp.";
+      });
+    }
+  });
+
   estado.vista = colocado() ? "colocar" : "estancias";    // quien ya ha colocado algo vuelve a su distribución
   montar();
   // Sin medidas, el ejemplo se ve desde el principio: junto al formulario en pantallas anchas y encima en el móvil (estilos.css)
@@ -953,6 +1060,7 @@
       if (!b || !ultimo) return;
       const t = texto(ultimo);
       if (b.hasAttribute("data-imprimir")) { preparar(); window.print(); }
+      if (b.hasAttribute("data-imagen")) verImagen();
       if (b.hasAttribute("data-compartir")) window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener");
       if (b.hasAttribute("data-euporia") && SITE.whatsapp) {
         window.open(`https://wa.me/${SITE.whatsapp}?text=` + encodeURIComponent("Hola, he hecho el croquis de mi casa con la herramienta de Euporia y necesito un plano a escala:\n\n" + t), "_blank", "noopener");
