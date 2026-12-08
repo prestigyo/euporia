@@ -194,7 +194,7 @@
         <div class="vc-op">${q.o.map(([v, t]) => `<label><input type="radio" name="${q.id}" value="${v}"${r[q.id] === v ? " checked" : ""}><span>${esc(t)}</span></label>`).join("")}</div>
       </fieldset>`).join("")}
       <button class="btn" type="submit">Ver mi lista</button>
-      <div class="vc-fin"><button class="vc-borrar" type="button" data-borrar>Empezar de cero</button></div>`;
+      <div class="vc-fin"><button class="vc-borrar" type="button" data-borrar>Borrar respuestas y empezar otra lista</button></div>`;
   }
   function leer() {
     const r = {};

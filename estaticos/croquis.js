@@ -82,7 +82,7 @@
       <div class="cq-fin">
         <button class="btn ghost" type="button" data-anadir>Añadir estancia</button>
         <button class="btn" type="submit">Ver el croquis</button>
-        <button class="link cq-enlace" type="button" data-borrar>Empezar de cero</button>
+        <button class="link cq-enlace" type="button" data-borrar>Borrar medidas y empezar otro croquis</button>
       </div>`;
   }
   function leer() {
