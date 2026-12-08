@@ -4,8 +4,10 @@
    dibuja cada una a la misma escala (un rectángulo con sus medidas), calcula
    la superficie de cada estancia y la suma, y prepara una hoja para imprimir.
    El dibujo tiene dos vistas: «Por estancias» (cada una suelta, en filas) y
-   «Colocar en su sitio» (la persona las arrastra, las gira y ve la
+   «Mover y girar» (la persona las arrastra, las gira y ve la
    distribución aproximada; las paredes encajan solas y avisa si se pisan).
+   Para que se vea sin explicarlo, la estancia elegida lleva en el dibujo un botón redondo para girarla (asa), y la
+   primera vez sale una ayuda corta, que se vuelve a abrir con «Ayuda» (clave euporia_croquis_ayuda: solo si ya se leyó).
    En la segunda vista se añaden puertas y ventanas a cada estancia: van pegadas
    a su pared, se arrastran por ella y la siguen al moverla o girarla.
    Una estancia en forma de L se escribe con su largo y su ancho totales y con el
@@ -569,7 +571,7 @@
       return e;
     });
   }
-  // La L se enseña como se ve en el dibujo: si está girada en «Colocar en su sitio», girada también aquí, con cada letra en su pared
+  // La L se enseña como se ve en el dibujo: si está girada en «Mover y girar», girada también aquí, con cada letra en su pared
   function dibujoLados(r, g) {
     // Siempre ocupa 150 × 110, también girada, para que quepan las dos letras del rincón
     const en = (g ? esquinasLados(110, 150, 56, 76, r.esquina).map(([x, y]) => [150 - y, x]) : esquinasLados(150, 110, 76, 56, r.esquina)).map(([x, y]) => [x + 35, y + 28]);
@@ -730,6 +732,8 @@
     dibujoColocado(aPiezas(EJEMPLO.estancias, contar(EJEMPLO.estancias)))}<button class="btn ghost" type="button" data-ejemplo>Abrir el ejemplo y probarlo</button></figure>`;
 
   /* ---------- Resultado: se monta una vez y después solo se actualizan sus partes ---------- */
+  const GIRO = '<path d="M23 4V10H17"/><path d="M20.49 15A9 9 0 1 1 18.37 5.64L23 10"/>';   // flecha que gira hacia la derecha, en 24 × 24
+  const icono = (d) => `<svg class="cq-icono" viewBox="-1 -1 26 26" aria-hidden="true">${d}</svg>`;
   salida.innerHTML = `
     <div class="calc-vacio" data-vacio><p>Escribe el largo y el ancho de una estancia para ver su dibujo y su superficie.</p><div data-muestra></div></div>
     <div data-lleno hidden>
@@ -737,18 +741,28 @@
       <div class="calc-hero" data-total aria-live="polite"></div>
       <fieldset class="cq-vistas"><legend class="sr-only">Cómo ver el dibujo</legend>
         <label><input type="radio" name="cq-vista" value="estancias"><span>Por estancias</span></label>
-        <label><input type="radio" name="cq-vista" value="colocar"><span>Colocar en su sitio</span></label>
+        <label><input type="radio" name="cq-vista" value="colocar"><span>Mover y girar</span></label>
       </fieldset>
-      <div class="cq-lienzo" data-sueltas></div>
+      <div data-suelta-vista><p class="cq-pista">Aquí cada estancia va suelta, para ver sus medidas. <button class="link cq-enlace" type="button" data-a-mover>Moverlas y girarlas</button></p>
+      <div class="cq-lienzo" data-sueltas></div></div>
       <div data-hueco><div class="cq-editor" data-editor hidden>
-        <div class="cq-cab"><p>Coloca las estancias</p><button class="btn" type="button" data-listo>Listo</button></div>
+        <div class="cq-cab"><p>Mueve y gira las estancias</p><button class="btn" type="button" data-listo>Listo</button></div>
+        <div class="cq-ayuda" data-ayuda id="cq-ayuda" hidden>
+          <ul>
+            <li>${icono('<path d="M12 1V23M1 12H23M8 5L12 1L16 5M8 19L12 23L16 19M5 8L1 12L5 16M19 8L23 12L19 16"/>')}<span><strong>Mover:</strong> arrastra la estancia. Al acercarla a otra, encaja sola.</span></li>
+            <li>${icono(GIRO)}<span><strong>Girar:</strong> toca la estancia y pulsa este símbolo. Cada vez da un cuarto de vuelta.</span></li>
+            <li>${icono('<path d="M4 22V3H5M4 3A18 18 0 0 1 22 21H4"/>')}<span><strong>Puertas y ventanas:</strong> toca la estancia y pulsa «+ Puerta» o «+ Ventana». Arrástralas por la pared.</span></li>
+            <li class="cq-teclas">${icono('<path d="M1 5H23V19H1ZM5 9H6M10 9H11M15 9H16M19 9H20M7 15H17"/>')}<span><strong>Con el teclado:</strong> elige una estancia, muévela con las flechas y gírala con la <kbd>R</kbd>.</span></li>
+          </ul>
+          <button class="btn ghost" type="button" data-entendido>Entendido</button>
+        </div>
         <div class="cq-barra"><p data-elegida></p>
-          <div data-botones hidden><button class="btn ghost" type="button" data-girar>Girar</button><button class="btn ghost" type="button" data-medidas aria-label="Cambiar medidas">Medidas</button><button class="btn ghost" type="button" data-nuevo="puerta" aria-label="Añadir una puerta">+ Puerta</button><button class="btn ghost" type="button" data-nuevo="ventana" aria-label="Añadir una ventana">+ Ventana</button></div>
+          <div data-botones hidden><button class="btn ghost" type="button" data-girar>${icono(GIRO)}Girar</button><button class="btn ghost" type="button" data-medidas aria-label="Cambiar medidas">Medidas</button><button class="btn ghost" type="button" data-nuevo="puerta" aria-label="Añadir una puerta">+ Puerta</button><button class="btn ghost" type="button" data-nuevo="ventana" aria-label="Añadir una ventana">+ Ventana</button></div>
           <div data-botones-hueco hidden><label>Ancho <input type="text" inputmode="decimal" autocomplete="off" data-ancho-hueco aria-label="Ancho en metros"> m</label><button class="btn ghost" type="button" data-apertura aria-label="Cambiar hacia dónde abre">Apertura</button><button class="btn ghost" type="button" data-quitar-hueco>Quitar</button></div></div>
         <div class="cq-plano" data-plano><svg class="cq-mapa" role="application" aria-label="Distribución de la vivienda. Pasa de una estancia a otra con el tabulador">
           <defs><pattern id="cq-rayas" patternUnits="userSpaceOnUse" width="8" height="8"><path d="M-2 2L2 -2M0 8L8 0M6 10L10 6"/></pattern></defs>
-          <path class="cq-c05"/><path class="cq-c1"/><g data-cotas></g><g data-piezas></g><g data-huecos></g><g data-guias></g><g data-escala></g></svg></div>
-        <div class="cq-zoom"><button class="btn ghost" type="button" data-zoom="0.8" aria-label="Alejar">−</button><button class="btn ghost" type="button" data-zoom="1.25" aria-label="Acercar">+</button><button class="btn ghost" type="button" data-ajustar>Ajustar</button><button class="btn ghost" type="button" data-ampliar>Ampliar</button></div>
+          <path class="cq-c05"/><path class="cq-c1"/><g data-cotas></g><g data-piezas></g><g data-huecos></g><g data-guias></g><g data-escala></g><g data-asa class="cq-asa" aria-hidden="true"><title>Girar</title><circle class="cq-asa-zona" r="22"/><circle r="15"/><g transform="scale(.68) translate(-12.5 -12.5)">${GIRO}</g></g></svg></div>
+        <div class="cq-zoom"><button class="btn ghost" type="button" data-zoom="0.8" aria-label="Alejar">−</button><button class="btn ghost" type="button" data-zoom="1.25" aria-label="Acercar">+</button><button class="btn ghost" type="button" data-ajustar>Ajustar</button><button class="btn ghost" type="button" data-ampliar>Ampliar</button><button class="btn ghost" type="button" data-ver-ayuda aria-controls="cq-ayuda" aria-expanded="false">Ayuda</button></div>
         <ul class="cq-leyenda" data-leyenda hidden></ul>
         <div class="cq-solapes" data-solapes aria-live="polite"></div>
         <p class="cq-totales" data-totales hidden></p>
@@ -826,14 +840,14 @@
   function verVista() {
     const colocar = estado.vista === "colocar";
     salida.querySelectorAll('[name="cq-vista"]').forEach((r) => { r.checked = r.value === estado.vista; });
-    $("sueltas").hidden = colocar;
+    $("suelta-vista").hidden = colocar;
     $("editor").hidden = !colocar;
     $("aviso").textContent = colocar ? AVISO_COLOCADO : AVISO;
     $("tabique").value = String(estado.tabique);
     if (colocar) { medirPlano(); if (cam.auto) ajustar(); pintarEditor(); }
   }
 
-  /* ---------- Editor «Colocar en su sitio» ---------- */
+  /* ---------- Editor «Mover y girar» ---------- */
   const editor = $("editor"), plano = $("plano"), svg = plano.querySelector("svg"), capa = $("piezas");
   const UMBRAL = 12, ARRASTRE = 4;                        // en píxeles: encaje y mínimo para empezar a arrastrar
   // Cámara: x e y, esquina del lienzo en metros; e, píxeles por metro. auto: nadie ha tocado el zoom ni lo ha desplazado
@@ -986,9 +1000,10 @@
       $("totales").hidden = !varias;
       $("totales").textContent = !varias ? "" : fraseTotales(piezas) || "Junta todas las estancias interiores para ver cuánto mide la casa de punta a punta.";
     }
+    ponerAsa();
     const s = elegida && pieza(elegida), h = hueco(s, huecoElegido), campo = $("ancho-hueco");
     $("elegida").textContent = h ? `${h.tipo === "puerta" ? "Puerta" : "Ventana"} · ${s.nombre}` : s ? `${s.nombre} · ${dec(s.largo)} × ${dec(s.ancho)} m${s.recorte ? " en L" : ""}`
-      : "Arrastra cada estancia a su sitio. Tócala para girarla o ponerle puertas y ventanas.";
+      : "Arrastra una estancia para moverla. Tócala para girarla o ponerle puertas y ventanas.";
     $("elegida").classList.toggle("cq-una", !!s);
     $("botones").hidden = !s || !!h;
     $("botones-hueco").hidden = !h;
@@ -997,6 +1012,30 @@
       if (document.activeElement !== campo) campo.value = dec(h.ancho); // no se toca mientras se escribe
     }
   }
+
+  // Botón redondo para girar, junto a la esquina de arriba a la derecha de la estancia elegida. Al pulsarlo se queda
+  // quieto un momento (asaFija), para poder dar varias vueltas sin perseguirlo
+  let asaFija = null;
+  function ponerAsa() {
+    const e = elegida && !huecoElegido && pieza(elegida), asa = $("asa");
+    asa.style.display = e && !(gesto && gesto.movido) ? "" : "none";
+    if (!e) return;
+    const o = ocupa(e), dentro = (v, max) => Math.min(Math.max(v, 20), max - 20);
+    const q = asaFija && asaFija.id === e.id ? asaFija : { x: dentro((e.x + o.w - cam.x) * cam.e + 11, cam.w), y: dentro((e.y - cam.y) * cam.e - 11, cam.h) };
+    asa.dataset.x = q.x; asa.dataset.y = q.y;
+    asa.setAttribute("transform", `translate(${cam.x + q.x / cam.e} ${cam.y + q.y / cam.e}) scale(${1 / cam.e})`);
+  }
+  function soltarAsa() { if (asaFija) { clearTimeout(asaFija.reloj); asaFija = null; } }
+  $("asa").addEventListener("click", () => {
+    const d = $("asa").dataset, id = elegida;
+    soltarAsa();
+    asaFija = { id, x: Number(d.x), y: Number(d.y), reloj: setTimeout(() => { asaFija = null; pintarEditor(); }, 1500) };
+    girarPieza(id);
+  });
+
+  // Ayuda: sale sola hasta que se pulsa «Entendido»
+  const LEIDA = "euporia_croquis_ayuda";
+  function verAyuda(si) { $("ayuda").hidden = !si; $("ver-ayuda").setAttribute("aria-expanded", String(si)); }
 
   // Lo que la persona mueve o gira: desde aquí se guarda la posición de todas
   const movidas = new Set();
@@ -1102,7 +1141,8 @@
     pintarEditor();
   }
   svg.addEventListener("pointerdown", (ev) => {
-    if (gesto || !ev.isPrimary || ev.button !== 0) return;
+    if (gesto || !ev.isPrimary || ev.button !== 0 || ev.target.closest("[data-asa]")) return;
+    soltarAsa();
     const hb = huecoBajo(ev), e = hb ? hb.e : bajo(ev);
     // En una zona vacía, el dedo mueve la página; con ratón o a pantalla completa, desplaza el lienzo
     const desplaza = !e && (ev.pointerType === "mouse" || ampliado);
@@ -1139,7 +1179,7 @@
   window.addEventListener("pointerup", (ev) => { if (gesto && ev.pointerId === gesto.puntero) soltarGesto(true); }); // levantado fuera del lienzo
   svg.addEventListener("mousedown", (ev) => ev.preventDefault());        // el foco lo lleva soltarGesto, a la estancia correcta
   // Refuerzo de touch-action, por si el navegador no lo aplica dentro de un SVG
-  svg.addEventListener("touchstart", (ev) => { if (ev.cancelable && (ampliado || ev.target.closest(".cq-pieza, .cq-hueco"))) ev.preventDefault(); }, { passive: false });
+  svg.addEventListener("touchstart", (ev) => { if (ev.cancelable && !ev.target.closest("[data-asa]") && (ampliado || ev.target.closest(".cq-pieza, .cq-hueco"))) ev.preventDefault(); }, { passive: false });
 
   svg.addEventListener("focusin", (ev) => {
     const g = ev.target.closest(".cq-pieza, .cq-hueco");
@@ -1179,6 +1219,9 @@
     document.documentElement.classList.toggle("cq-quieta", si);
     const dialogo = { role: "dialog", "aria-modal": "true", "aria-label": "Coloca las estancias" };
     Object.keys(dialogo).forEach((a) => (si ? editor.setAttribute(a, dialogo[a]) : editor.removeAttribute(a)));
+    if (si) verAyuda(false);                              // a pantalla completa, todo el sitio para el dibujo; sigue el botón «Ayuda»
+    else verAyuda(!store.get(LEIDA));
+    soltarAsa();
     medirPlano(); ajustar(); pintarEditor();
     $(si ? "listo" : "ampliar").focus({ preventScroll: true });
   }
@@ -1196,7 +1239,12 @@
   editor.addEventListener("click", (ev) => {
     const b = ev.target.closest("button");
     if (!b) return;
-    if (b.dataset.zoom) acercar(Number(b.dataset.zoom));
+    if (!b.hasAttribute("data-girar")) soltarAsa();
+    if (b.hasAttribute("data-ver-ayuda")) {
+      verAyuda($("ayuda").hidden);
+      if (!$("ayuda").hidden) $("ayuda").scrollIntoView({ block: "nearest" });
+    } else if (b.hasAttribute("data-entendido")) { store.set(LEIDA, 1); verAyuda(false); $("ver-ayuda").focus({ preventScroll: true }); }
+    else if (b.dataset.zoom) acercar(Number(b.dataset.zoom));
     else if (b.hasAttribute("data-ajustar")) { ajustar(); pintarEditor(); }
     else if (b.hasAttribute("data-ampliar")) ampliar(true);
     else if (b.hasAttribute("data-listo")) ampliar(false);
@@ -1238,10 +1286,10 @@
     else if (ev.target.closest("[data-salir]")) verEjemplo(false);
   });
   $("tabique").addEventListener("change", (ev) => { estado.tabique = Number(ev.target.value); guardar(); });
-  salida.addEventListener("change", (ev) => {
-    if (ev.target.name !== "cq-vista") return;
-    estado.vista = ev.target.value; guardar(); verEles(); verVista();
-  });
+  const ponerVista = (v) => { estado.vista = v; guardar(); verEles(); verVista(); };
+  salida.addEventListener("change", (ev) => { if (ev.target.name === "cq-vista") ponerVista(ev.target.value); });
+  $("a-mover").addEventListener("click", () => { ponerVista("colocar"); salida.querySelector('[name="cq-vista"]:checked').focus({ preventScroll: true }); });
+  verAyuda(!store.get(LEIDA));
   const alCambiarTamano = () => { if (medirPlano()) { if (cam.auto && !gesto) ajustar(); pintarEditor(); } };
   if (window.ResizeObserver) new ResizeObserver(alCambiarTamano).observe(plano);
   else window.addEventListener("resize", alCambiarTamano);

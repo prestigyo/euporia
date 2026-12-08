@@ -871,8 +871,25 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-vistas span { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: .4rem .6rem; font-size: .92rem; line-height: 1.2; text-align: center; color: var(--fg-soft); }
 .cq-vistas input:checked + span { background: var(--accent); color: var(--on-accent); font-weight: 500; }
 .cq-vistas input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
-/* Editor «Colocar en su sitio». Los trazos van en píxeles: no engordan con el zoom */
+/* Editor «Mover y girar». Los trazos van en píxeles: no engordan con el zoom */
 .cq-editor { padding: 0 0 1rem; }
+.cq-icono { flex: none; width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.2px; stroke-linecap: round; stroke-linejoin: round; }
+.cq-barra .btn .cq-icono { margin-right: .35rem; vertical-align: -.2em; }
+.cq-pista { margin: 0 0 .6rem; font-size: .92rem; line-height: 1.45; color: var(--fg-soft); }
+.cq-pista .cq-enlace { color: var(--accent); }
+.cq-ayuda { margin-bottom: .8rem; padding: .9rem 1rem; background: var(--bg-2); border-left: 3px solid var(--accent); }
+.cq-ayuda[hidden] { display: none; }
+.cq-ayuda ul { margin: 0 0 .8rem; padding: 0; list-style: none; }
+.cq-ayuda li { display: flex; gap: .7rem; margin: 0 0 .5rem; font-size: .92rem; line-height: 1.4; }
+.cq-ayuda .cq-icono { width: 22px; height: 22px; color: var(--accent); }
+.cq-ayuda strong { font-weight: 500; }
+.cq-ayuda kbd { padding: 0 .35em; font: inherit; border: 1px solid var(--line); border-radius: 3px; background: var(--bg); }
+.cq-ayuda .cq-teclas { display: none; }
+@media (hover: hover) and (pointer: fine) { .cq-ayuda .cq-teclas { display: flex; } }
+.cq-asa { cursor: pointer; touch-action: none; }
+.cq-asa circle { fill: var(--accent); stroke: var(--bg-2); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.cq-asa .cq-asa-zona { fill: transparent; stroke: none; }
+.cq-asa path { fill: none; stroke: var(--on-accent); stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .cq-cab { display: none; }
 /* Alto fijo con y sin botones y fuera del anclaje de scroll: si no, el lienzo se movería al empezar a arrastrar */
 .cq-barra { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; height: 60px; margin-bottom: .5rem; overflow-anchor: none; }
@@ -883,6 +900,8 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-barra label { display: flex; align-items: center; gap: .35rem; font-size: .88rem; }
 .cq-barra input { width: 4rem; height: 44px; padding: 0 .5rem; font: 400 16px var(--sans); color: var(--fg); background: var(--field); border: 1px solid var(--line); border-radius: 3px; }
 @media (max-width: 600px) { .cq-barra { flex-direction: column; align-items: flex-start; justify-content: center; height: 84px; } }
+@media (max-width: 400px) { .cq-barra > div { gap: .3rem; } .cq-editor .cq-barra .btn { padding: .4rem .4rem; font-size: .82rem; } .cq-barra .btn .cq-icono { margin-right: .2rem; } }
+@media (max-width: 350px) { .cq-barra .btn .cq-icono { display: none; } .cq-editor .cq-barra .btn { padding: .4rem .25rem; } }
 .cq-editor .btn { min-height: 44px; min-width: 44px; padding: .4rem .9rem; font-size: .9rem; }
 .cq-plano { height: clamp(320px, 62vh, 560px); background: var(--bg-2); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
 .cq-plano .cq-mapa { width: 100%; height: 100%; cursor: grab; }
@@ -924,6 +943,7 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-totales { margin: .8rem 0 0; font-size: .92rem; line-height: 1.45; }
 .cq-ampliado .cq-totales { display: none; }
 .cq-zoom { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+@media (max-width: 400px) { .cq-zoom { gap: .35rem; } .cq-editor .cq-zoom .btn { padding: .4rem .6rem; } }
 .cq-leyenda { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; margin: .7rem 0 0; padding: 0; list-style: none; font-size: .88rem; overflow-wrap: anywhere; }
 .cq-leyenda b { font-weight: 500; color: var(--accent); }
 .cq-solapes p { margin: .8rem 0 0; padding: .7rem .9rem; background: var(--bg-2); border-left: 3px solid var(--accent); font-size: .92rem; line-height: 1.45; }
@@ -935,6 +955,7 @@ a.card-link:hover { border-color: var(--accent); }
   padding: max(.6rem, env(safe-area-inset-top)) max(.7rem, env(safe-area-inset-right)) max(.6rem, env(safe-area-inset-bottom)) max(.7rem, env(safe-area-inset-left)); }
 .cq-ampliado .cq-cab { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .cq-ampliado .cq-cab p { margin: 0; font-family: var(--serif); font-size: 1.4rem; line-height: 1.1; }
+.cq-ampliado .cq-ayuda { position: absolute; top: 72px; left: 12px; right: 12px; z-index: 2; max-width: 34rem; max-height: calc(100% - 84px); margin: 0 auto; box-sizing: border-box; overflow-y: auto; touch-action: pan-y; box-shadow: 0 4px 24px rgba(10, 9, 8, .25); }
 .cq-ampliado .cq-plano { flex: 1 1 0; height: auto; min-height: 0; }
 .cq-ampliado .cq-mapa { touch-action: none; }
 .cq-ampliado .cq-leyenda { max-height: 4.2rem; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
