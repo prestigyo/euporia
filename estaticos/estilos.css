@@ -789,6 +789,19 @@ a.card-link:hover { border-color: var(--accent); }
    Usa los tokens del sitio: vale en tono claro y oscuro.
    ===================================================================== */
 .cq .calc-form { position: static; }
+.cq-croquis { margin-bottom: 1.6rem; padding-bottom: 1.4rem; border-bottom: 1px solid var(--line); }
+.cq-croquis .campo { margin: 0; }
+.cq-croquis input { width: 100%; box-sizing: border-box; }
+.cq-croquis .note { margin: .4rem 0 0; font-size: .85rem; }
+.cq-dicho { margin: 0 0 1rem; padding: .7rem .9rem; background: var(--bg); border-left: 3px solid var(--accent); font-size: .92rem; line-height: 1.45; overflow-wrap: anywhere; }
+.cq-dicho:empty { display: none; }
+.cq-croquis summary { display: list-item; margin-top: .6rem; padding: .6rem 0; min-height: 44px; box-sizing: border-box; font-weight: 500; cursor: pointer; }
+.cq-croquis ul { margin: 0; padding: 0; list-style: none; }
+.cq-croquis li button { display: block; width: 100%; min-height: 44px; margin-bottom: .5rem; padding: .6rem .9rem; text-align: left; font: inherit; line-height: 1.35; color: var(--fg); background: var(--field); border: 1px solid var(--line); border-radius: 3px; cursor: pointer; overflow-wrap: anywhere; }
+.cq-croquis li button:hover { border-color: var(--accent); }
+.cq-croquis li small { display: block; color: var(--fg-soft); }
+.cq .calc-form h2:focus { outline: none; }
+.cq-fin [hidden] { display: none; }
 .cq-fila { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 44px; gap: .6rem; align-items: end; margin: 0 0 .9rem; padding-bottom: .9rem; border-bottom: 1px dashed var(--line); }
 @media (max-width: 480px) { .cq-fila { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; } .cq-fila .cq-nombre { grid-column: 1 / -1; } }
 .cq-fila input { width: 100%; box-sizing: border-box; }

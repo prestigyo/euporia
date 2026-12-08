@@ -21,7 +21,11 @@
    clave euporia_croquis) y no se envían. Los botones de WhatsApp abren el texto
    escrito y la persona decide si lo manda. La imagen del croquis (PNG) también se
    crea en el navegador: se comparte con el menú del dispositivo o se guarda.
-   Formato guardado: { v: 2, tabique, vista, estancias: [{ id, nombre, largo,
+   Se pueden guardar varios croquis: el abierto está en euporia_croquis y los demás, en la lista
+   euporia_croquis_otros, con el mismo formato. Cada uno lleva un id y, si la persona lo escribe, un titulo.
+   Al abrir uno, el que estaba abierto pasa a la lista si tiene algo escrito (archivar). Se comprueba en cada
+   guardado: así, con dos pestañas en croquis distintos, ninguno borra al otro.
+   Formato guardado: { v: 2, id, titulo, tabique, vista, estancias: [{ id, nombre, largo,
    ancho, x, y, giro, huecos, recorte }] }. huecos es opcional: [{ id, tipo: "puerta" o
    "ventana", lado, pos, ancho, bisagra, abre }], con lado 0 arriba, 1 derecha,
    2 abajo y 3 izquierda de la estancia SIN girar, y pos y ancho en metros (pos,
@@ -74,6 +78,10 @@
    Casos de prueba de las medidas totales (salón 5×4 en (0, 0) y cocina 3×2,5 en (5.1, 0)):
    - C.totales([salón, cocina]) → { x: 0, y: 0, w: 8.1, h: 4, exterior: false }. Con una terraza 5×1,3 en (0, -1.4), lo mismo y exterior: true.
    - Con la cocina en (5.5, 0) están separadas (más de JUNTAS) → null. Con una sola estancia interior → null.
+
+   Casos de prueba de los varios croquis (a y b, con medidas, e ids "a" y "b"):
+   - C.archivar(a, [], a) → null (nada que cambiar). C.archivar(a, [b], b) → [a]. C.archivar(a, null, { id: "n" }) → [a].
+   - Uno sin título ni medidas no se guarda: C.archivar({ id: "v", estancias: [{ nombre: "Salón" }] }, [b], b) → [].
    ===================================================================== */
 (() => {
   "use strict";
@@ -187,7 +195,7 @@
       else delete n2.recorte;
       return n2;
     });
-    return Object.assign({}, g, { v: Math.max(2, numero(g.v) ? g.v : 2), tabique: TABIQUES.includes(g.tabique) ? g.tabique : TABIQUE,
+    return Object.assign({}, g, "titulo" in g ? { titulo: txt(g.titulo) } : null, { v: Math.max(2, numero(g.v) ? g.v : 2), tabique: TABIQUES.includes(g.tabique) ? g.tabique : TABIQUE,
       vista: g.vista === "colocar" ? "colocar" : "estancias", estancias });
   }
 
@@ -343,7 +351,18 @@
     });
     return mejor.h;
   }
-  window.EuporiaCroquis = { calcular, medida, migrar, colocarInicial, encajar, solapes, totales, girar, huecoEnMuro, moverHueco, fondoHueco, huecoNuevo };
+  // ¿Tiene algo escrito? Los nombres de estancia que salen al empezar no cuentan
+  function conDatos(c) {
+    return !!c && (String(c.titulo || "").trim() !== "" || (Array.isArray(c.estancias) ? c.estancias : []).some((e) => e && (medida(e.largo) || medida(e.ancho))));
+  }
+  // La lista de los demás croquis cuando «abierto» pasa a ocupar el sitio de «guardado», o null si no cambia
+  function archivar(guardado, otros, abierto) {
+    const lista = (Array.isArray(otros) ? otros : []).filter((c) => c && typeof c === "object" && c.id);
+    const sale = guardado && guardado.id && guardado.id !== abierto.id && conDatos(guardado) ? guardado : null;
+    const nueva = (sale ? [sale] : []).concat(lista.filter((c) => c.id !== abierto.id && !(sale && c.id === sale.id)));
+    return sale || nueva.length !== lista.length ? nueva : null;
+  }
+  window.EuporiaCroquis = { calcular, medida, migrar, archivar, colocarInicial, encajar, solapes, totales, girar, huecoEnMuro, moverHueco, fondoHueco, huecoNuevo };
   if (!form || !salida) return;
 
   /* ---------- Utilidades ---------- */
@@ -351,12 +370,19 @@
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const dec = (n) => n.toFixed(2).replace(".", ",");
   const m2 = (n) => dec(n) + " m²";
-  const CLAVE = "euporia_croquis";
+  const CLAVE = "euporia_croquis", OTROS = "euporia_croquis_otros";
+  const memoria = {};                                     // lo que el navegador no deja guardar dura, al menos, esta visita
   const store = {
-    get() { try { return JSON.parse(localStorage.getItem(CLAVE) || "null"); } catch (e) { return null; } },
-    set(v) { try { localStorage.setItem(CLAVE, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } },
-    del() { try { localStorage.removeItem(CLAVE); } catch (e) { /* sin almacenamiento */ } }
+    get(k) { if (k in memoria) return JSON.parse(memoria[k]); try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } },
+    set(k, v) { const t = JSON.stringify(v); try { localStorage.setItem(k, t); delete memoria[k]; } catch (e) { memoria[k] = t; } },
+    del(k) { delete memoria[k]; try { localStorage.removeItem(k); } catch (e) { /* sin almacenamiento */ } }
   };
+  // Lo guardado, listo para usar y con su identificador
+  function preparado(c) {
+    const m = migrar(c);
+    if (typeof m.id !== "string" || !m.id) m.id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    return m;
+  }
 
   /* ---------- Formulario ---------- */
   // Vivienda inventada para enseñar cómo queda. Nunca se guarda
@@ -372,7 +398,7 @@
     ["Terraza", "5", "1,30", 0, -1.4, []]
   ].map(([nombre, largo, ancho, x, y, huecos, recorte]) => ({ nombre, largo, ancho, x, y, giro: 0, huecos, recorte })) });
   let propio = null;                                      // lo de la persona, mientras mira el ejemplo
-  let estado = migrar(store.get());
+  let estado = preparado(store.get(CLAVE));
   let serie = 0;
   // Identificador que no use ninguna estancia, ni siquiera las quitadas en esta visita
   const usados = new Set(estado.estancias.map((e) => e.id));
@@ -404,17 +430,38 @@
   }
   function montar() {
     const filas = estado.estancias.length ? estado.estancias : INICIALES.map((n) => ({ nombre: n }));
+    filas.forEach((f) => { if (f.id) usados.add(f.id); }); // al cambiar de croquis, los suyos también están cogidos
     form.innerHTML = `
-      <h2>Tus estancias</h2>
+      ${propio ? "" : `<div class="cq-croquis">
+        <p class="cq-dicho" data-dicho role="status"></p>
+        <label class="campo"><span>Nombre del croquis <small>(opcional)</small></span><input type="text" name="titulo" maxlength="40" autocomplete="off" value="${esc(estado.titulo || "")}" aria-describedby="cq-titulo-nota"></label>
+        <p class="note" id="cq-titulo-nota">Si lo escribes, sale en la hoja, en la imagen y en los mensajes.</p>
+        <details data-otros hidden><summary></summary><ul></ul></details>
+      </div>`}
+      <h2 tabindex="-1">Tus estancias</h2>
       <p>Mide cada estancia de pared a pared y escribe su largo y su ancho en metros (por ejemplo, 3,45). Si te resulta más cómodo, escríbelo en centímetros (345).</p>
       <p class="vc-guardado">Las medidas se guardan solo en este dispositivo. No se envían a ningún sitio.</p>
       <datalist id="cq-sugeridas">${SUGERIDAS.map((s) => `<option value="${esc(s)}">`).join("")}</datalist>
       <div data-filas>${filas.map((f) => fila(f)).join("")}</div>
       <div class="cq-fin">
         <button class="btn ghost" type="button" data-anadir>Añadir estancia</button>
-        <button class="link cq-enlace" type="button" data-borrar>Borrar medidas y empezar otro croquis</button>
+        ${propio ? "" : `<button class="link cq-enlace" type="button" data-otro>Guardar y empezar otro croquis</button>`}
+        <button class="link cq-enlace" type="button" data-borrar>${propio ? "Salir del ejemplo" : "Borrar este croquis"}</button>
       </div>
       <button class="btn cq-ver" type="submit">Ver el croquis</button>`;
+    verOtros();
+  }
+  const nombreDe = (c) => String(c.titulo || "").trim() || "Croquis sin nombre";
+  function verOtros() {
+    const caja = form.querySelector("[data-otros]");
+    if (!caja) return;
+    const lista = archivar(null, store.get(OTROS), estado) || store.get(OTROS) || [];
+    caja.hidden = !lista.length;
+    caja.querySelector("summary").textContent = `Otros croquis guardados (${lista.length})`;
+    caja.querySelector("ul").innerHTML = lista.map((o) => {
+      const c = calcular(migrar(o).estancias), n = c.est.length;
+      return `<li><button type="button" data-abrir="${esc(o.id)}"><span>${esc(nombreDe(o))}</span> <small>${n ? `${n} ${n === 1 ? "estancia" : "estancias"} · ${m2(c.total)}` : "Sin estancias completas"}</small></button></li>`;
+    }).join("");
   }
   // Las filas mandan en el nombre y las medidas; la posición sigue a cada estancia por su identificador
   function leer() {
@@ -605,10 +652,34 @@
   let piezas = [];                                        // lo que se dibuja en el editor
   // «Colocado» es que la persona ha movido o girado algo, o ha puesto una puerta o una ventana; la colocación automática sola no se guarda
   const colocado = () => estado.estancias.some((e) => e.x !== null || (e.huecos || []).length);
-  const guardar = () => { if (!propio) store.set(estado); };
+  // El que se abre no sale de la lista hasta que está bien guardado: si algo falla a medias, sobra una copia, pero no falta ninguno
+  function guardar() {
+    if (propio) return;
+    const otros = archivar(store.get(CLAVE), store.get(OTROS), estado);
+    if (otros) store.set(OTROS, otros.concat(estado));
+    store.set(CLAVE, estado);
+    if (!otros) return;
+    if (!(CLAVE in memoria)) store.set(OTROS, otros);
+    verOtros();
+  }
+  // Abre otro croquis, o uno vacío con null. El que estaba abierto ya está guardado y guardar() lo pasa a la lista
+  function cambiar(c, dicho) {
+    estado = preparado(c);
+    estado.vista = colocado() ? "colocar" : "estancias";
+    elegida = huecoElegido = null; movidas.clear(); cam.auto = true;
+    montar(); pintar();
+    form.querySelector("[data-dicho]").textContent = dicho;
+    form.scrollIntoView({ block: "start" });
+    form.querySelector("h2").focus({ preventScroll: true });
+  }
 
   function pintar() {
     estado.estancias = leer();
+    if (!propio) {
+      const t = form.querySelector('[name="titulo"]').value;
+      if (t || estado.titulo) estado.titulo = t;
+      form.querySelector("[data-otro]").hidden = !conDatos(estado);
+    }
     const c = contar(estado.estancias);
     const puestas = colocarInicial(estado.estancias);
     if (colocado()) estado.estancias = puestas;
@@ -1057,7 +1128,8 @@
   else window.addEventListener("resize", alCambiarTamano);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => pintarEditor()); // los rótulos se miden con la letra ya cargada
 
-  const texto = (c) => ["*Croquis de mi casa*", "Hecho con la herramienta de Euporia",
+  const titular = (sinNombre) => { const t = String(estado.titulo || "").trim(); return t ? "Croquis: " + t : sinNombre; };
+  const texto = (c) => [`*${titular("Croquis de mi casa")}*`, "Hecho con la herramienta de Euporia",
     c.est.map((e) => `- ${e.nombre}: ${cuenta(e)}`).join("\n"),
     (c.exterior ? `Interior: ${m2(c.interior)}\nExterior: ${m2(c.exterior)}\n` : "") + `*Total medido: ${m2(c.total)}*`,
     colocado() ? fraseTotales(piezas) : "",
@@ -1065,7 +1137,7 @@
 
   function hoja(c) {
     const fecha = new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
-    return `<header class="cq-h-cab"><p class="cq-h-marca">Euporia</p><h2>Croquis de la vivienda por estancias</h2><p>${esc(fecha)} · ${c.est.length} ${c.est.length === 1 ? "estancia" : "estancias"} · ${m2(c.total)} medidos</p></header>
+    return `<header class="cq-h-cab"><p class="cq-h-marca">Euporia</p><h2>${esc(titular("Croquis de la vivienda por estancias"))}</h2><p>${esc(fecha)} · ${c.est.length} ${c.est.length === 1 ? "estancia" : "estancias"} · ${m2(c.total)} medidos</p></header>
       ${colocado() ? dibujoColocado(piezas) : dibujo(c.est)}
       ${colocado() && fraseTotales(piezas) ? `<p class="cq-totales">${fraseTotales(piezas)}</p>` : ""}
       ${tabla(c)}
@@ -1118,7 +1190,7 @@
     // Se recorre dos veces: la primera solo para saber cuánto mide de alto
     const componer = () => {
       const linea = (t, px, y, o) => { ctx.font = `${o.peso || 400} ${px}px ${o.letra || color.sans}`; ctx.fillStyle = o.color || color.suave; ctx.textAlign = "left"; ctx.fillText(t, o.x || M, y, W - M - (o.x || M)); };
-      linea("Croquis de mi casa", 34, 50, { peso: 500, letra: serif, color: color.tinta });
+      linea(titular("Croquis de mi casa"), 34, 50, { peso: 500, letra: serif, color: color.tinta });
       linea(`${c.est.length} ${c.est.length === 1 ? "estancia" : "estancias"} · ${m2(c.total)} medidos${c.exterior ? ` (${m2(c.exterior)} de exterior)` : ""}`, 17, 78, {});
       const d = pintarSvg(ctx, marca, M, 104, color);
       let x = M, y = 104 + d.alto + 26;
@@ -1209,12 +1281,20 @@
       pintar();
     } else if (e.target.closest("[data-borrar]")) {
       if (propio) { verEjemplo(false); return; }
-      if (!window.confirm("¿Borrar todas las medidas de este dispositivo?")) return;
-      store.del();
-      estado = migrar(null); movidas.clear(); cam.auto = true;
-      montar(); pintar();
+      if (!window.confirm("¿Borrar este croquis de este dispositivo? No se puede recuperar.")) return;
+      const a = store.get(CLAVE), hay = archivar(null, store.get(OTROS), estado);
+      if (!a || !a.id || a.id === estado.id) store.del(CLAVE);   // si otra pestaña ha abierto otro, ese se queda
+      if (hay) store.set(OTROS, hay);
+      cambiar(null, "Croquis borrado.");
+    } else if (e.target.closest("[data-otro]")) {
+      cambiar(null, `«${nombreDe(estado)}» está en «Otros croquis guardados». Aquí empieza uno nuevo.`);
+    } else if (e.target.closest("[data-abrir]")) {
+      const id = e.target.closest("[data-abrir]").dataset.abrir;
+      const c = [store.get(CLAVE)].concat(store.get(OTROS) || []).find((o) => o && o.id === id);
+      if (c) cambiar(c, `Has abierto «${nombreDe(c)}».`); else verOtros();
     }
   });
+  window.addEventListener("storage", (ev) => { if (ev.key === OTROS) verOtros(); });   // cambios desde otra pestaña
 
   // Impresión: la hoja del croquis es hija directa de <body> y, al imprimir, es lo único que sale
   const papel = document.createElement("div");
