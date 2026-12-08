@@ -16,6 +16,20 @@
    - Salón 5 × 4 → 20,00 m². Baño 2,10 × 1,65 → 3,47 m² (3,465 redondeado).
    - Salón 5×4, Cocina 3×2,5 y Terraza 4×1,5 → interior 27,50 m², exterior 6,00 m², total 33,50 m².
    - Una fila sin largo o sin ancho no cuenta.
+
+   Casos de prueba de la colocación (x e y: esquina superior izquierda, en metros; const C = EuporiaCroquis):
+   - Migración: C.migrar([{ nombre: "Salón", largo: "5", ancho: "4,00" }]) →
+     { v: 2, tabique: 0.1, vista: "estancias", estancias: [{ id: "e1", nombre: "Salón", largo: "5", ancho: "4,00", x: null, y: null, giro: 0 }] }
+     C.migrar(null) → lo mismo, con estancias: []. Un formato 2 ya guardado sale igual, con los campos que no conozca.
+   - Colocación inicial: C.colocarInicial([salón 5×4, cocina 3×2,5 y baño 2×2, sin posición]) → (0, 0), (5.5, 0) y (0, 4.5): en filas de 9 m, sin pisarse.
+     Con el salón ya en (0, 0), la cocina sin posición va a su derecha: (5.5, 0). Sin medidas, se queda en null.
+   - Encaje con tabique: salón 5×4 en (0, 0); C.encajar({ x: 5.17, y: 1.02, largo: 3, ancho: 2 }, [salón], { tabique: 0.10, umbral: 0.2 })
+     → x 5.1 (separadas 0,10 m justos), y 1 (redondeo a 5 cm) y una guía vertical en 5.1.
+   - Mismo lado: C.encajar({ x: 5.17, y: 0.12, largo: 3, ancho: 2 }, [salón], { tabique: 0.10, umbral: 0.2 }) → x 5.1, y 0 (arriba con arriba) y dos guías.
+   - Lejos de todo: C.encajar({ x: 9.02, y: 7.48, largo: 3, ancho: 2 }, [salón], { tabique: 0.10, umbral: 0.2 }) → 9, 7.5 y ninguna guía.
+   - Solape: salón 5×4 en (0, 0) y cocina 3×2,5 en (4.8, 0) → C.solapes da una pareja con metros 0.2.
+     Con la cocina en (5, 0) se tocan justo y no se pisan: []. En (4.99, 0) tampoco (1 cm de tolerancia).
+   - Giro: C.girar({ x: 0, y: 0, largo: 5, ancho: 4, giro: 0 }) → x 0.5, y -0.5, giro 90 (largo y ancho no cambian). Otra vez → x 0, y 0, giro 0.
    ===================================================================== */
 (() => {
   "use strict";
@@ -44,7 +58,120 @@
     const suma = (a) => Math.round(a.reduce((s, x) => s + x.area, 0) * 100) / 100;
     return { est, interior: suma(est.filter((x) => !x.exterior)), exterior: suma(est.filter((x) => x.exterior)), total: suma(est) };
   }
-  window.EuporiaCroquis = { calcular, medida };
+
+  /* ---------- Colocación (sin DOM) ----------
+     Estancia colocada = { id, nombre, largo, ancho, x, y, giro }. Largo y ancho pueden venir como texto o en metros;
+     x e y son la esquina superior izquierda en metros (null si no está colocada) y giro es 0 o 90. */
+  const TABIQUES = [0, 0.05, 0.10, 0.15], TABIQUE = 0.10; // separación entre estancias, en metros
+  const PASO = 0.05;                                      // las posiciones se redondean a 5 cm
+  const HUECO = 0.5;                                      // separación al colocar automáticamente
+  const TOLERANCIA = 0.01;                                // hasta 1 cm no se considera que se pisan
+  const mm = (n) => Math.round(n * 1000) / 1000 || 0;     // quita los restos de los decimales (y el -0)
+  const alPaso = (n) => mm(Math.round(n / PASO) * PASO);
+  const numero = (n) => typeof n === "number" && isFinite(n);
+  const puesta = (e) => numero(e.x) && numero(e.y);
+  // Lo que ocupa en el dibujo: w en horizontal y h en vertical, ya girada
+  function ocupa(e) {
+    const l = medida(e.largo), a = medida(e.ancho);
+    return e.giro === 90 ? { w: a, h: l } : { w: l, h: a };
+  }
+  const visible = (e) => medida(e.largo) > 0 && medida(e.ancho) > 0;
+
+  // Lo guardado → formato 2. Acepta el formato antiguo (un array) y conserva los campos que no conoce
+  function migrar(guardado) {
+    const g = Array.isArray(guardado) ? { estancias: guardado } : guardado && typeof guardado === "object" ? guardado : {};
+    const lista = (Array.isArray(g.estancias) ? g.estancias : []).filter((e) => e && typeof e === "object");
+    const usados = new Set(), ocupados = new Set(lista.map((e) => e.id));
+    let n = 0;
+    const nuevoId = () => { do { n++; } while (ocupados.has("e" + n) || usados.has("e" + n)); return "e" + n; };
+    const txt = (v) => (v == null ? "" : String(v));
+    const estancias = lista.map((e) => {
+      const id = typeof e.id === "string" && e.id && !usados.has(e.id) ? e.id : nuevoId();
+      usados.add(id);
+      const p = puesta(e);
+      return Object.assign({}, e, { id, nombre: txt(e.nombre), largo: txt(e.largo), ancho: txt(e.ancho),
+        x: p ? e.x : null, y: p ? e.y : null, giro: e.giro === 90 ? 90 : 0 });
+    });
+    return Object.assign({}, g, { v: Math.max(2, numero(g.v) ? g.v : 2), tabique: TABIQUES.includes(g.tabique) ? g.tabique : TABIQUE,
+      vista: g.vista === "colocar" ? "colocar" : "estancias", estancias });
+  }
+
+  // Da posición a las que no la tienen: en filas si no hay ninguna colocada; si las hay, a su derecha
+  function colocarInicial(estancias) {
+    const fijas = estancias.filter((e) => visible(e) && puesta(e));
+    const alPasoArriba = (n) => mm(Math.ceil(n / PASO - 1e-6) * PASO);
+    const derecha = fijas.length > 0;
+    const anchoFila = Math.max(9, ...estancias.filter(visible).map((e) => ocupa(e).w));
+    let x = derecha ? alPasoArriba(Math.max(...fijas.map((e) => e.x + ocupa(e).w)) + HUECO) : 0;
+    let y = derecha ? alPaso(Math.min(...fijas.map((e) => e.y))) : 0, alto = 0;
+    return estancias.map((e) => {
+      if (!visible(e) || puesta(e)) return Object.assign({}, e);
+      const o = ocupa(e);
+      if (!derecha && x > 0 && x + o.w > anchoFila) { x = 0; y = alPasoArriba(y + alto + HUECO); alto = 0; }
+      const r = Object.assign({}, e, { x, y });
+      alto = Math.max(alto, o.h);
+      x = alPasoArriba(x + o.w + HUECO);
+      return r;
+    });
+  }
+
+  // Posición final de una estancia que se arrastra. En cada eje gana la pared más cercana dentro del umbral (en metros);
+  // si no hay ninguna, se redondea a 5 cm. guias = [{ eje, pos, desde, hasta }]: la línea donde encaja
+  function encajar(movida, otras, opciones) {
+    const { tabique = TABIQUE, umbral = 0.2 } = opciones || {};
+    const m = ocupa(movida), cerca = tabique + umbral;
+    const eje = (p, tam, q, tamQ, lados) => {             // p: posición en este eje; q: posición en el otro
+      let mejor = null;
+      const probar = (pos, pared, o) => {
+        const d = Math.abs(pos - p);
+        if (d <= umbral + 1e-9 && (!mejor || d < mejor.d - 1e-9)) mejor = { d, pos: mm(pos), pared: mm(pared), o };
+      };
+      const cajas = otras.filter((o) => visible(o) && puesta(o)).map(lados);
+      // Paredes enfrentadas: solo si las dos estancias están una frente a otra. Van primero: ganan los empates
+      cajas.filter((o) => q < o.q + o.tamQ + cerca && o.q < q + tamQ + cerca).forEach((o) => {
+        probar(o.p + o.tam + tabique, o.p + o.tam + tabique, o);
+        probar(o.p - tabique - tam, o.p - tabique, o);
+      });
+      cajas.forEach((o) => {                              // paredes del mismo lado: alineadas
+        probar(o.p, o.p, o);
+        probar(o.p + o.tam - tam, o.p + o.tam, o);
+      });
+      return mejor;
+    };
+    const enX = eje(movida.x, m.w, movida.y, m.h, (o) => { const t = ocupa(o); return { p: o.x, tam: t.w, q: o.y, tamQ: t.h }; });
+    const enY = eje(movida.y, m.h, movida.x, m.w, (o) => { const t = ocupa(o); return { p: o.y, tam: t.h, q: o.x, tamQ: t.w }; });
+    const x = enX ? enX.pos : alPaso(movida.x), y = enY ? enY.pos : alPaso(movida.y), guias = [];
+    const guia = (nombre, g, q, tamQ) => guias.push({ eje: nombre, pos: g.pared,
+      desde: mm(Math.min(q, g.o.q)), hasta: mm(Math.max(q + tamQ, g.o.q + g.o.tamQ)) });
+    if (enX) guia("x", enX, y, m.h);
+    if (enY) guia("y", enY, x, m.w);
+    return { x, y, guias };
+  }
+
+  // Parejas que se pisan: [{ a, b, ancho, alto, metros }], con a y b = id de cada una y metros = el lado corto de la zona común
+  function solapes(estancias) {
+    const l = estancias.filter((e) => visible(e) && puesta(e)), r = [];
+    l.forEach((a, i) => l.slice(i + 1).forEach((b) => {
+      const p = ocupa(a), q = ocupa(b);
+      const ancho = mm(Math.min(a.x + p.w, b.x + q.w) - Math.max(a.x, b.x));
+      const alto = mm(Math.min(a.y + p.h, b.y + q.h) - Math.max(a.y, b.y));
+      if (ancho > TOLERANCIA && alto > TOLERANCIA) r.push({ a: a.id, b: b.id, ancho, alto, metros: Math.min(ancho, alto) });
+    }));
+    return r;
+  }
+
+  // Gira 90° sobre el centro y vuelve a la cuadrícula de 5 cm. Los empates se redondean al revés a la vuelta,
+  // para que girar dos veces deje la estancia donde estaba
+  function girar(e) {
+    const o = ocupa(e), giro = e.giro === 90 ? 0 : 90, sesgo = giro === 90 ? 1e-6 : -1e-6;
+    const r = Object.assign({}, e, { giro });
+    if (!puesta(e)) return r;
+    const aj = (n) => mm(Math.round(n / PASO + sesgo) * PASO);
+    r.x = aj(e.x + (o.w - o.h) / 2);
+    r.y = aj(e.y + (o.h - o.w) / 2);
+    return r;
+  }
+  window.EuporiaCroquis = { calcular, medida, migrar, colocarInicial, encajar, solapes, girar };
   if (!form || !salida) return;
 
   /* ---------- Utilidades ---------- */
@@ -205,3 +332,4 @@
   }
   pintar();
 })();
+// FIN DE ARCHIVO · croquis.js
