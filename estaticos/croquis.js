@@ -6,14 +6,21 @@
    El dibujo tiene dos vistas: «Por estancias» (cada una suelta, en filas) y
    «Colocar en su sitio» (la persona las arrastra, las gira y ve la
    distribución aproximada; las paredes encajan solas y avisa si se pisan).
-   NO es un plano: no dibuja puertas, ventanas ni el grosor real de los muros
+   En la segunda vista se añaden puertas y ventanas a cada estancia: van pegadas
+   a su pared, se arrastran por ella y la siguen al moverla o girarla.
+   Sin medidas escritas se enseña un ejemplo (EJEMPLO), que se puede abrir y
+   tocar; no se guarda ni se mide, y al salir vuelve lo de la persona.
+   NO es un plano: las posiciones son aproximadas y no dibuja el grosor real de los muros
    (el tabique es solo la separación que se deja al encajar). Para eso está
    el paso «Pedir un plano a escala».
    Las medidas y las posiciones se guardan solo en el navegador (localStorage,
    clave euporia_croquis) y no se envían. Los botones de WhatsApp abren el texto
    escrito y la persona decide si lo manda.
    Formato guardado: { v: 2, tabique, vista, estancias: [{ id, nombre, largo,
-   ancho, x, y, giro }] }. Largo y ancho, como se escribieron. x e y valen null
+   ancho, x, y, giro, huecos }] }. huecos es opcional: [{ id, tipo: "puerta" o
+   "ventana", lado, pos, ancho, bisagra, abre }], con lado 0 arriba, 1 derecha,
+   2 abajo y 3 izquierda de la estancia SIN girar, y pos y ancho en metros (pos,
+   desde la izquierda o desde arriba). Largo y ancho, como se escribieron. x e y valen null
    hasta que la persona mueve o gira alguna estancia: la colocación automática
    no se guarda. Los campos que no se conocen se conservan; para añadir datos,
    basta con sumarlos a la estancia y tratarlos en migrar().
@@ -39,6 +46,13 @@
    - Solape: salón 5×4 en (0, 0) y cocina 3×2,5 en (4.8, 0) → C.solapes da una pareja con metros 0.2.
      Con la cocina en (5, 0) se tocan justo y no se pisan: []. En (4.99, 0) tampoco (1 cm de tolerancia).
    - Giro: C.girar({ x: 0, y: 0, largo: 5, ancho: 4, giro: 0 }) → x 0.5, y -0.5, giro 90 (largo y ancho no cambian). Otra vez → x 0, y 0, giro 0.
+
+   Casos de prueba de puertas y ventanas (salón 5×4 en (0, 0), cocina 3×4 en (5.1, 0), puerta de 0,80):
+   - C.huecoNuevo(salón, [cocina], "puerta") → lado 1 (la pared que da a la cocina), pos 1.6 (centrada).
+     C.huecoNuevo(salón, [cocina], "ventana") → lado 0, pos 1.9 (una pared libre, centrada).
+   - C.moverHueco(salón, puerta, 2, 3.9) → lado 2, pos 1.6. Más allá de la esquina no se sale: desde el lado 1, (5, 4.2) → lado 1, pos 3.2.
+   - C.huecoEnMuro({ ...salón, giro: 90 }, { lado: 0, pos: 1, ancho: 0.8 }) → lado 1, pos 1 (al girar, la de arriba pasa a la derecha).
+   - C.fondoHueco(salón, { lado: 1, pos: 1, ancho: 0.8 }, [cocina]) → 0.1 (atraviesa el tabique). En el lado 0 → null.
    ===================================================================== */
 (() => {
   "use strict";
@@ -86,6 +100,9 @@
   }
   const visible = (e) => medida(e.largo) > 0 && medida(e.ancho) > 0;
 
+  const HUECOS = { puerta: 0.8, ventana: 1.2 };           // ancho con el que aparecen; la persona escribe el suyo
+  const PARED = 0.2;                                      // hasta esta separación, dos estancias comparten pared
+
   // Lo guardado → formato 2. Acepta el formato antiguo (un array) y conserva los campos que no conoce
   function migrar(guardado) {
     const g = Array.isArray(guardado) ? { estancias: guardado } : guardado && typeof guardado === "object" ? guardado : {};
@@ -98,8 +115,11 @@
       const id = typeof e.id === "string" && e.id && !usados.has(e.id) ? e.id : nuevoId();
       usados.add(id);
       const p = puesta(e);
-      return Object.assign({}, e, { id, nombre: txt(e.nombre), largo: txt(e.largo), ancho: txt(e.ancho),
+      const n2 = Object.assign({}, e, { id, nombre: txt(e.nombre), largo: txt(e.largo), ancho: txt(e.ancho),
         x: p ? e.x : null, y: p ? e.y : null, giro: e.giro === 90 ? 90 : 0 });
+      if ("huecos" in e) n2.huecos = (Array.isArray(e.huecos) ? e.huecos : []).filter((h) => h && HUECOS[h.tipo] && [0, 1, 2, 3].includes(h.lado) && numero(h.pos) && h.ancho > 0)
+        .map((h, i) => Object.assign({}, h, { id: "h" + (i + 1) }));
+      return n2;
     });
     return Object.assign({}, g, { v: Math.max(2, numero(g.v) ? g.v : 2), tabique: TABIQUES.includes(g.tabique) ? g.tabique : TABIQUE,
       vista: g.vista === "colocar" ? "colocar" : "estancias", estancias });
@@ -180,7 +200,58 @@
     r.y = aj(e.y + (o.h - o.w) / 2);
     return r;
   }
-  window.EuporiaCroquis = { calcular, medida, migrar, colocarInicial, encajar, solapes, girar };
+
+  /* ---------- Puertas y ventanas (sin DOM) ----------
+     Se guardan respecto a la estancia sin girar; estas funciones pasan de ahí al dibujo y al revés. */
+  const entre = (n, a, b) => Math.max(a, Math.min(n, b));
+  const largoMuro = (e, lado) => (lado % 2 ? ocupa(e).h : ocupa(e).w);
+  // Dónde queda en el dibujo: lado y pos ya con el giro. alReves: la pared se recorre en sentido contrario
+  function huecoEnMuro(e, h) {
+    const g = e.giro === 90, lado = g ? (h.lado + 1) % 4 : h.lado, muro = largoMuro(e, lado), ancho = Math.min(h.ancho, muro);
+    const alReves = g && h.lado % 2 === 1, pos = entre(h.pos, 0, muro - ancho);
+    return { lado, pos: mm(alReves ? muro - ancho - pos : pos), ancho, alReves };
+  }
+  function ponerEnMuro(e, h, lado, pos) {
+    const muro = largoMuro(e, lado), ancho = Math.min(h.ancho, muro), g = e.giro === 90, propio = g ? (lado + 3) % 4 : lado;
+    const q = entre(alPaso(pos), 0, muro - ancho);
+    return Object.assign({}, h, { lado: propio, pos: mm(g && propio % 2 === 1 ? muro - ancho - q : q) });
+  }
+  // Lo lleva a la pared de su estancia más cercana al punto (x, y), centrado en él
+  function moverHueco(e, h, x, y) {
+    const o = ocupa(e), u = x - e.x, v = y - e.y, fu = u - entre(u, 0, o.w), fv = v - entre(v, 0, o.h);
+    const d = [Math.hypot(fu, v), Math.hypot(u - o.w, fv), Math.hypot(fu, v - o.h), Math.hypot(u, fv)];
+    const actual = huecoEnMuro(e, h).lado;                // en una esquina, mejor quedarse en la pared en la que está
+    const lado = [0, 1, 2, 3].reduce((a, b) => (d[b] < d[a] - 1e-9 ? b : a), actual);
+    return ponerEnMuro(e, h, lado, (lado % 2 ? v : u) - Math.min(h.ancho, largoMuro(e, lado)) / 2);
+  }
+  // Separación con la estancia que hay justo detrás del hueco, o null si no hay ninguna que lo cubra entero
+  function fondoHueco(e, h, otras) {
+    const o = ocupa(e), m = huecoEnMuro(e, h), vertical = m.lado % 2 === 1, a = (vertical ? e.y : e.x) + m.pos;
+    const d = otras.filter((q) => q.id !== e.id && visible(q) && puesta(q)).filter((q) => {
+      const t = ocupa(q), b = vertical ? q.y : q.x;
+      return b <= a + TOLERANCIA && b + (vertical ? t.h : t.w) >= a + m.ancho - TOLERANCIA;
+    }).map((q) => { const t = ocupa(q); return mm([e.y - q.y - t.h, q.x - e.x - o.w, q.y - e.y - o.h, e.x - q.x - t.w][m.lado]); })
+      .filter((n) => n >= -TOLERANCIA && n <= PARED);
+    return d.length ? Math.max(0, Math.min(...d)) : null;
+  }
+  // Puerta: en una pared que dé a otra estancia. Ventana: en una que no. Lo más centrada posible y sin pisar otro hueco
+  function huecoNuevo(e, otras, tipo) {
+    const lista = e.huecos || [], n = Math.max(0, ...lista.map((h) => Number(String(h.id).slice(1)) || 0)) + 1;
+    const base = Object.assign({ id: "h" + n, tipo, lado: 0, pos: 0, ancho: HUECOS[tipo] }, tipo === "puerta" ? { bisagra: "inicio", abre: "dentro" } : {});
+    const puestos = lista.map((h) => huecoEnMuro(e, h));
+    let mejor = null;
+    [0, 1, 2, 3].forEach((lado) => {
+      const muro = largoMuro(e, lado), ancho = Math.min(base.ancho, muro), centro = (muro - ancho) / 2;
+      for (let q = 0; q <= muro - ancho + 1e-9; q += PASO) {
+        const h = ponerEnMuro(e, base, lado, q), m = huecoEnMuro(e, h);
+        const libre = !puestos.some((t) => t.lado === lado && t.pos < m.pos + m.ancho && m.pos < t.pos + t.ancho);
+        const nota = (libre ? 100 : 0) + ((fondoHueco(e, h, otras) !== null) === (tipo === "puerta") ? 50 : 0) - Math.abs(m.pos - centro);
+        if (!mejor || nota > mejor.nota + 1e-6) mejor = { nota, h };
+      }
+    });
+    return mejor.h;
+  }
+  window.EuporiaCroquis = { calcular, medida, migrar, colocarInicial, encajar, solapes, girar, huecoEnMuro, moverHueco, fondoHueco, huecoNuevo };
   if (!form || !salida) return;
 
   /* ---------- Utilidades ---------- */
@@ -196,6 +267,19 @@
   };
 
   /* ---------- Formulario ---------- */
+  // Vivienda inventada para enseñar cómo queda. Nunca se guarda
+  const P = (lado, pos, ancho, bisagra, abre) => ({ id: "", tipo: "puerta", lado, pos, ancho, bisagra: bisagra || "inicio", abre: abre || "dentro" });
+  const V = (lado, pos, ancho) => ({ id: "", tipo: "ventana", lado, pos, ancho });
+  const EJEMPLO = migrar({ v: 2, vista: "colocar", estancias: [
+    ["Salón", "5", "4", 0, 0, [P(2, 3.6, 0.8, "fin"), V(0, 1.6, 1.8)]],
+    ["Cocina", "3", "4", 5.1, 0, [P(2, 0.3, 0.8), V(1, 1.4, 1.2)]],
+    ["Pasillo", "8,10", "1,10", 0, 4.1, [P(3, 0.15, 0.8)]],
+    ["Dormitorio 1", "3,50", "3", 0, 5.3, [P(0, 2.5, 0.8, "fin"), V(2, 1.1, 1.2)]],
+    ["Baño", "1,60", "3", 3.6, 5.3, [P(0, 0.4, 0.7), V(2, 0.5, 0.6)]],
+    ["Dormitorio 2", "2,80", "3", 5.3, 5.3, [P(0, 0.2, 0.8), V(2, 0.8, 1.2)]],
+    ["Terraza", "5", "1,30", 0, -1.4, []]
+  ].map(([nombre, largo, ancho, x, y, huecos]) => ({ nombre, largo, ancho, x, y, giro: 0, huecos })) });
+  let propio = null;                                      // lo de la persona, mientras mira el ejemplo
   let estado = migrar(store.get());
   let serie = 0;
   // Identificador que no use ninguna estancia, ni siquiera las quitadas en esta visita
@@ -226,9 +310,9 @@
       <div data-filas>${filas.map((f) => fila(f)).join("")}</div>
       <div class="cq-fin">
         <button class="btn ghost" type="button" data-anadir>Añadir estancia</button>
-        <button class="btn" type="submit">Ver el croquis</button>
         <button class="link cq-enlace" type="button" data-borrar>Borrar medidas y empezar otro croquis</button>
-      </div>`;
+      </div>
+      <button class="btn cq-ver" type="submit">Ver el croquis</button>`;
   }
   // Las filas mandan en el nombre y las medidas; la posición sigue a cada estancia por su identificador
   function leer() {
@@ -265,7 +349,7 @@
     ${c.exterior ? `<tr><th>Interior</th><td></td><td></td><td>${m2(c.interior)}</td></tr><tr><th>Exterior</th><td></td><td></td><td>${m2(c.exterior)}</td></tr>` : ""}
     <tr class="cq-total"><th>Total medido</th><td></td><td></td><td>${m2(c.total)}</td></tr></tbody></table>`;
   const AVISO = "Es un croquis de medidas, no un plano: cada estancia está dibujada a la misma escala, pero no en su sitio, y no aparecen puertas, ventanas ni tabiques. La suma es la superficie que has medido: no coincide con los metros construidos de la escritura o del Catastro, que incluyen muros y, a veces, zonas comunes.";
-  const AVISO_COLOCADO = "Es un croquis de medidas, no un plano: la distribución es aproximada, según has colocado las estancias, y no aparecen puertas, ventanas ni el grosor real de los muros. La suma es la superficie que has medido: no coincide con los metros construidos de la escritura o del Catastro, que incluyen muros y, a veces, zonas comunes.";
+  const AVISO_COLOCADO = "Es un croquis de medidas, no un plano: la distribución es aproximada, según has colocado las estancias, las puertas y las ventanas, y no aparece el grosor real de los muros. La suma es la superficie que has medido: no coincide con los metros construidos de la escritura o del Catastro, que incluyen muros y, a veces, zonas comunes.";
 
   /* ---------- Dibujo colocado: piezas comunes del editor y de la hoja impresa ----------
      Pieza = estancia calculada (nombre, largo, ancho, area, exterior) + { id, n, x, y, giro }, siempre con posición.
@@ -294,24 +378,49 @@
   const barraEscala = (x, y, escala) => `<g class="cq-metro" transform="translate(${x} ${y}) scale(${1 / escala})"><path d="M0 -4V4M0 0H${escala}M${escala} -4V4"/><text x="${escala + 8}" y="4" font-size="12">1 metro</text></g>`;
   const leyenda = (piezas) => piezas.map((e) => `<li><b>${e.n}</b> ${esc(e.nombre)} · ${medidas(e)}</li>`).join("");
 
-  // Para la hoja impresa: sin cuadrícula ni selección
+  // Puerta (hoja y arco) o ventana (marco y cristal). Si detrás hay otra estancia, abre también su pared
+  function dibujoHueco(e, h, piezas, escala) {
+    const o = ocupa(e), m = huecoEnMuro(e, h), a = m.ancho, px = 1 / escala, fondo = fondoHueco(e, h, piezas) || 0;
+    // t: metros a lo largo de la pared; n: hacia fuera de la estancia
+    const pt = (t, n) => [[e.x + m.pos + t, e.y - n], [e.x + o.w + n, e.y + m.pos + t], [e.x + m.pos + t, e.y + o.h + n], [e.x - n, e.y + m.pos + t]][m.lado].map(mm);
+    const caja = (t1, n1, t2, n2) => `M${pt(t1, n1)}L${pt(t2, n1)}L${pt(t2, n2)}L${pt(t1, n2)}Z`;
+    const tapa = `<path class="cq-tapa" d="${caja(0, -2.5 * px, a, fondo + 2.5 * px)}"/>`;
+    if (h.tipo === "ventana") {
+      const g = Math.max(fondo, 7 * px) / 2, c = fondo / 2;
+      return `${tapa}<path class="cq-trazo" d="${caja(0, c - g, a, c + g)}M${pt(0, c)}L${pt(a, c)}"/>`;
+    }
+    const dentro = h.abre !== "fuera", alFin = (h.bisagra === "fin") !== m.alReves, n = dentro ? 0 : fondo;
+    const eje = pt(alFin ? a : 0, n), punta = pt(alFin ? a : 0, dentro ? -a : fondo + a), otro = pt(alFin ? 0 : a, n);
+    const giro = (punta[0] - eje[0]) * (otro[1] - eje[1]) - (punta[1] - eje[1]) * (otro[0] - eje[0]) > 0 ? 1 : 0;
+    return `${tapa}<path class="cq-trazo" d="M${pt(0, -3 * px)}L${pt(0, fondo + 3 * px)}M${pt(a, -3 * px)}L${pt(a, fondo + 3 * px)}M${eje}L${punta}"/><path class="cq-arco" d="M${punta}A${a} ${a} 0 0 ${giro} ${otro}"/>`;
+  }
+
+  // Para la hoja impresa y el ejemplo: sin cuadrícula ni selección
   function dibujoColocado(piezas) {
-    const l = limites(piezas), borde = 0.2, escala = Math.min(680 / (l.w + borde * 2), 500 / (l.h + borde * 2), 110);
+    const haciaFuera = piezas.flatMap((e) => (e.huecos || []).filter((h) => h.abre === "fuera").map((h) => h.ancho + PARED));
+    const l = limites(piezas), borde = Math.max(0.2, ...haciaFuera), escala = Math.min(680 / (l.w + borde * 2), 500 / (l.h + borde * 2), 110);
     const pie = 30 / escala, sinSitio = [];
     const dentro = piezas.map((e) => {
       const o = ocupa(e), r = rotulo(e, escala);
       if (!r.cabe) sinSitio.push(e);
       return `<rect x="${e.x}" y="${e.y}" width="${o.w}" height="${o.h}" class="cq-p${e.exterior ? " ext" : ""}"/>${r.svg}`;
-    }).join("");
+    }).join("") + piezas.map((e) => (e.huecos || []).map((h) => dibujoHueco(e, h, piezas, escala)).join("")).join("");
     const w = Math.max(l.w + borde * 2, 1 + 80 / escala), h = l.h + borde * 2 + pie;
     return `<svg class="cq-mapa" viewBox="${mm(l.x - borde)} ${mm(l.y - borde)} ${mm(w)} ${mm(h)}" style="width:${Math.round(w * escala)}px" role="img" aria-label="Croquis con las estancias colocadas">${dentro}${
       barraEscala(l.x, mm(l.y + l.h + borde + pie / 2), escala)}</svg>${sinSitio.length ? `<ul class="cq-leyenda">${leyenda(sinSitio)}</ul>` : ""}`;
   }
 
+  // Estancias con posición → piezas. calcular() deja fuera las mismas que visible() y en el mismo orden
+  const aPiezas = (puestas, c) => puestas.filter(visible).map((e, i) => Object.assign({}, c.est[i], { id: e.id, n: i + 1, x: e.x, y: e.y, giro: e.giro, huecos: e.huecos || [] }));
+  const contar = (l) => calcular(l.map((f) => ({ nombre: f.nombre, largo: medida(f.largo), ancho: medida(f.ancho) })));
+  const muestra = () => `<figure class="cq-muestra"><figcaption>Así puede quedar el croquis de tu casa <small>(ejemplo con medidas inventadas)</small></figcaption>${
+    dibujoColocado(aPiezas(EJEMPLO.estancias, contar(EJEMPLO.estancias)))}<button class="btn ghost" type="button" data-ejemplo>Abrir el ejemplo y probarlo</button></figure>`;
+
   /* ---------- Resultado: se monta una vez y después solo se actualizan sus partes ---------- */
   salida.innerHTML = `
-    <div class="calc-vacio" data-vacio><p>Escribe el largo y el ancho de una estancia para ver su dibujo y su superficie.</p></div>
+    <div class="calc-vacio" data-vacio><p>Escribe el largo y el ancho de una estancia para ver su dibujo y su superficie.</p><div data-muestra></div></div>
     <div data-lleno hidden>
+      <div class="cq-aviso-ejemplo" data-es-ejemplo hidden><p>Estás viendo un ejemplo: toca y arrastra lo que quieras, no se guarda.</p><button class="btn" type="button" data-salir>Empezar con mi casa</button></div>
       <div class="calc-hero" data-total aria-live="polite"></div>
       <fieldset class="cq-vistas"><legend class="sr-only">Cómo ver el dibujo</legend>
         <label><input type="radio" name="cq-vista" value="estancias"><span>Por estancias</span></label>
@@ -321,10 +430,11 @@
       <div data-hueco><div class="cq-editor" data-editor hidden>
         <div class="cq-cab"><p>Coloca las estancias</p><button class="btn" type="button" data-listo>Listo</button></div>
         <div class="cq-barra"><p data-elegida></p>
-          <div data-botones hidden><button class="btn ghost" type="button" data-girar>Girar</button><button class="btn ghost" type="button" data-medidas>Cambiar medidas</button></div></div>
+          <div data-botones hidden><button class="btn ghost" type="button" data-girar>Girar</button><button class="btn ghost" type="button" data-medidas aria-label="Cambiar medidas">Medidas</button><button class="btn ghost" type="button" data-nuevo="puerta" aria-label="Añadir una puerta">+ Puerta</button><button class="btn ghost" type="button" data-nuevo="ventana" aria-label="Añadir una ventana">+ Ventana</button></div>
+          <div data-botones-hueco hidden><label>Ancho <input type="text" inputmode="decimal" autocomplete="off" data-ancho-hueco aria-label="Ancho en metros"> m</label><button class="btn ghost" type="button" data-apertura aria-label="Cambiar hacia dónde abre">Apertura</button><button class="btn ghost" type="button" data-quitar-hueco>Quitar</button></div></div>
         <div class="cq-plano" data-plano><svg class="cq-mapa" role="application" aria-label="Distribución de la vivienda. Pasa de una estancia a otra con el tabulador">
           <defs><pattern id="cq-rayas" patternUnits="userSpaceOnUse" width="8" height="8"><path d="M-2 2L2 -2M0 8L8 0M6 10L10 6"/></pattern></defs>
-          <path class="cq-c05"/><path class="cq-c1"/><g data-piezas></g><g data-guias></g><g data-escala></g></svg></div>
+          <path class="cq-c05"/><path class="cq-c1"/><g data-piezas></g><g data-huecos></g><g data-guias></g><g data-escala></g></svg></div>
         <div class="cq-zoom"><button class="btn ghost" type="button" data-zoom="0.8" aria-label="Alejar">−</button><button class="btn ghost" type="button" data-zoom="1.25" aria-label="Acercar">+</button><button class="btn ghost" type="button" data-ajustar>Ajustar</button><button class="btn ghost" type="button" data-ampliar>Ampliar</button></div>
         <ul class="cq-leyenda" data-leyenda hidden></ul>
         <div class="cq-solapes" data-solapes aria-live="polite"></div>
@@ -343,24 +453,24 @@
 
   let ultimo = null, completada = false;
   let piezas = [];                                        // lo que se dibuja en el editor
-  // «Colocado» es que la persona ha movido o girado algo; la colocación automática no cuenta y no se guarda
-  const colocado = () => estado.estancias.some((e) => e.x !== null);
-  const guardar = () => store.set(estado);
+  // «Colocado» es que la persona ha movido o girado algo, o ha puesto una puerta o una ventana; la colocación automática sola no se guarda
+  const colocado = () => estado.estancias.some((e) => e.x !== null || (e.huecos || []).length);
+  const guardar = () => { if (!propio) store.set(estado); };
 
   function pintar() {
     estado.estancias = leer();
-    const c = calcular(estado.estancias.map((f) => ({ nombre: f.nombre, largo: medida(f.largo), ancho: medida(f.ancho) })));
+    const c = contar(estado.estancias);
     const puestas = colocarInicial(estado.estancias);
     if (colocado()) estado.estancias = puestas;
     guardar();
-    // calcular() deja fuera las mismas estancias que visible() y en el mismo orden
-    piezas = puestas.filter(visible).map((e, i) => Object.assign({}, c.est[i], { id: e.id, n: i + 1, x: e.x, y: e.y, giro: e.giro }));
+    piezas = aPiezas(puestas, c);
     if (piezas.some((e) => !nodos.has(e.id))) cam.auto = true; // una estancia nueva tiene que verse
     const acciones = document.getElementById("cq-acciones"), hay = c.est.length > 0;
     $("vacio").hidden = hay;
     $("lleno").hidden = !hay;
-    if (acciones) acciones.hidden = !hay;
-    ultimo = hay ? c : null;
+    $("es-ejemplo").hidden = !propio;
+    if (acciones) acciones.hidden = !hay || !!propio;     // el ejemplo no se imprime ni se manda
+    ultimo = hay && !propio ? c : null;
     if (!hay) return;
     poner($("total"), `<p class="calc-lbl">Superficie medida · ${c.est.length} ${c.est.length === 1 ? "estancia" : "estancias"}</p>
         <p class="calc-big">${dec(c.total)} <small>m²</small></p>
@@ -368,7 +478,7 @@
     poner($("sueltas"), dibujo(c.est));
     poner($("tabla"), tabla(c));
     verVista();
-    if (!completada && c.est.length >= 3 && window.EuporiaMedir) {
+    if (!propio && !completada && c.est.length >= 3 && window.EuporiaMedir) {
       completada = true; window.EuporiaMedir("herramienta_completada", { herramienta: "croquis" });
     }
   }
@@ -388,8 +498,42 @@
   // Cámara: x e y, esquina del lienzo en metros; e, píxeles por metro. auto: nadie ha tocado el zoom ni lo ha desplazado
   const cam = { x: 0, y: 0, e: 40, w: 0, h: 0, auto: true };
   const nodos = new Map();                                // id → <g>. Se reutilizan para no perder el foco
-  let elegida = null, gesto = null, ampliado = false;
+  const capaHuecos = $("huecos"), nodosHueco = new Map();  // "estancia/hueco" → <g>
+  let elegida = null, huecoElegido = null, gesto = null, ampliado = false;   // huecoElegido: id dentro de la estancia elegida
   const pieza = (id) => piezas.find((e) => e.id === id);
+  const hueco = (e, id) => (e && id ? e.huecos.find((h) => h.id === id) : null) || null;
+  const cambiarHueco = (e, h) => { e.huecos = e.huecos.map((q) => (q.id === h.id ? h : q)); };
+  // Zona para tocarlo, en píxeles a cada lado de la pared: mayor si su estancia está elegida, para no estorbar al moverla
+  const agarre = (e) => (e.id === elegida ? 14 : 7);
+  function zonaHueco(e, h) {
+    const o = ocupa(e), m = huecoEnMuro(e, h), g = agarre(e) / cam.e, f = fondoHueco(e, h, piezas) || 0;
+    const [x, y] = [[e.x + m.pos, e.y - f], [e.x + o.w, e.y + m.pos], [e.x + m.pos, e.y + o.h], [e.x - f, e.y + m.pos]][m.lado];
+    return m.lado % 2 ? { x: x - g, y, width: f + g * 2, height: m.ancho } : { x, y: y - g, width: m.ancho, height: f + g * 2 };
+  }
+  function pintarHuecos() {
+    const vivos = new Set();
+    let i = 0;
+    piezas.forEach((e) => e.huecos.forEach((h) => {
+      const clave = e.id + "/" + h.id;
+      vivos.add(clave);
+      let g = nodosHueco.get(clave);
+      if (!g) {
+        g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        g.setAttribute("tabindex", "0");
+        g.setAttribute("role", "button");
+        g.dataset.id = e.id; g.dataset.hueco = h.id;
+        nodosHueco.set(clave, g);
+      }
+      if (capaHuecos.children[i] !== g) capaHuecos.insertBefore(g, capaHuecos.children[i] || null);
+      i++;
+      const sel = e.id === elegida && h.id === huecoElegido, z = zonaHueco(e, h), puerta = h.tipo === "puerta";
+      g.setAttribute("class", "cq-hueco" + (sel ? " sel" : ""));
+      g.setAttribute("aria-pressed", String(sel));
+      g.setAttribute("aria-label", `${puerta ? "Puerta" : "Ventana"} de ${dec(h.ancho)} metros en ${e.nombre}. Muévela con las flechas${puerta ? ", cambia la apertura con la A" : ""} y quítala con Suprimir`);
+      g.innerHTML = dibujoHueco(e, h, piezas, cam.e) + `<rect class="cq-agarre" x="${z.x}" y="${z.y}" width="${z.width}" height="${z.height}"/>`;
+    }));
+    nodosHueco.forEach((g, k) => { if (!vivos.has(k)) { g.remove(); nodosHueco.delete(k); } });
+  }
 
   function medirPlano() {
     const w = plano.clientWidth, h = plano.clientHeight;
@@ -460,6 +604,7 @@
     if (!cam.w || !piezas.length) return;
     const pisan = solapes(piezas), marcadas = new Set(pisan.flatMap((s) => [s.a, s.b])), sinSitio = [];
     if (elegida && !pieza(elegida)) elegida = null;
+    if (!hueco(pieza(elegida), huecoElegido)) huecoElegido = null;
     svg.setAttribute("viewBox", `${cam.x} ${cam.y} ${cam.w / cam.e} ${cam.h / cam.e}`);
     svg.querySelector(".cq-c05").setAttribute("d", cuadricula(0.5, true));
     svg.querySelector(".cq-c1").setAttribute("d", cuadricula(1));
@@ -480,11 +625,12 @@
       if (!r.cabe) sinSitio.push(e);
       g.querySelectorAll("rect").forEach((q) => Object.entries({ x: e.x, y: e.y, width: o.w, height: o.h }).forEach(([k, v]) => q.setAttribute(k, v)));
       g.firstChild.setAttribute("class", "cq-p" + (e.exterior ? " ext" : ""));
-      g.setAttribute("class", "cq-pieza" + (e.id === elegida ? " sel" : "") + (marcadas.has(e.id) ? " pisa" : "") + (gesto && gesto.movido && gesto.id === e.id ? " mueve" : ""));
-      g.setAttribute("aria-pressed", String(e.id === elegida));
+      g.setAttribute("class", "cq-pieza" + (e.id === elegida && !huecoElegido ? " sel" : "") + (marcadas.has(e.id) ? " pisa" : "") + (gesto && gesto.movido && gesto.id === e.id ? " mueve" : ""));
+      g.setAttribute("aria-pressed", String(e.id === elegida && !huecoElegido));
       g.setAttribute("aria-label", `${e.nombre}, ${dec(e.largo)} por ${dec(e.ancho)} metros. Muévela con las flechas y gírala con la R`);
       g.lastChild.innerHTML = r.svg;
     });
+    pintarHuecos();
     $("guias").innerHTML = (gesto ? gesto.guias : []).map((g) => {
       const a = g.desde - 0.4, b = g.hasta + 0.4;
       return `<path class="cq-guia" d="${g.eje === "x" ? `M${g.pos} ${a}V${b}` : `M${a} ${g.pos}H${b}`}"/>`;
@@ -493,10 +639,16 @@
     poner($("leyenda"), leyenda(sinSitio));
     $("leyenda").hidden = !sinSitio.length;
     if (!gesto) poner($("solapes"), avisoSolapes(pisan)); // mientras se arrastra, solo el rayado
-    const s = elegida && pieza(elegida);
-    $("elegida").textContent = s ? `${s.nombre} · ${medidas(s)} m` : "Arrastra cada estancia a su sitio. Tócala para girarla o cambiar sus medidas.";
+    const s = elegida && pieza(elegida), h = hueco(s, huecoElegido), campo = $("ancho-hueco");
+    $("elegida").textContent = h ? `${h.tipo === "puerta" ? "Puerta" : "Ventana"} · ${s.nombre}` : s ? `${s.nombre} · ${medidas(s)} m`
+      : "Arrastra cada estancia a su sitio. Tócala para girarla o ponerle puertas y ventanas.";
     $("elegida").classList.toggle("cq-una", !!s);
-    $("botones").hidden = !s;
+    $("botones").hidden = !s || !!h;
+    $("botones-hueco").hidden = !h;
+    if (h) {
+      $("apertura").hidden = h.tipo !== "puerta";
+      if (document.activeElement !== campo) campo.value = dec(h.ancho); // no se toca mientras se escribe
+    }
   }
 
   // Lo que la persona mueve o gira: desde aquí se guarda la posición de todas
@@ -504,10 +656,10 @@
   let medidoColocar = colocado();                         // quien vuelve con su distribución hecha ya se contó
   function confirmarCambio(id, esMovimiento) {
     const por = new Map(piezas.map((e) => [e.id, e]));
-    estado.estancias = estado.estancias.map((e) => { const p = por.get(e.id); return p ? Object.assign({}, e, { x: p.x, y: p.y, giro: p.giro }) : e; });
+    estado.estancias = estado.estancias.map((e) => { const p = por.get(e.id); return p ? Object.assign({}, e, { x: p.x, y: p.y, giro: p.giro }, p.huecos.length || e.huecos ? { huecos: p.huecos } : {}) : e; });
     guardar();
     reajustar(id); pintarEditor();
-    if (esMovimiento) movidas.add(id);
+    if (esMovimiento && !propio) movidas.add(id);
     if (!medidoColocar && movidas.size >= 2) {
       medidoColocar = true;
       if (window.EuporiaMedir) window.EuporiaMedir("herramienta_completada", { herramienta: "croquis-colocar" });
@@ -520,9 +672,58 @@
     confirmarCambio(id, false);
   }
 
+  function enfocarHueco(e, h) {
+    elegida = e.id; huecoElegido = h.id;
+    pintarEditor();
+    nodosHueco.get(e.id + "/" + h.id).focus({ preventScroll: true });
+  }
+  function anadirHueco(tipo) {
+    const e = pieza(elegida);
+    if (!e || gesto) return;
+    const h = huecoNuevo(e, piezas, tipo);
+    e.huecos = e.huecos.concat(h);
+    huecoElegido = h.id;
+    confirmarCambio(e.id, false);
+    enfocarHueco(e, h);
+  }
+  function quitarHueco(e, id) {
+    e.huecos = e.huecos.filter((h) => h.id !== id);
+    huecoElegido = null;
+    confirmarCambio(e.id, false);
+    nodos.get(e.id).focus({ preventScroll: true });
+  }
+  // Las cuatro formas de abrir, una detrás de otra
+  function cambiarApertura(e, h) {
+    const formas = [["inicio", "dentro"], ["fin", "dentro"], ["fin", "fuera"], ["inicio", "fuera"]];
+    const i = formas.findIndex((f) => f[0] === h.bisagra && f[1] === h.abre), f = formas[(i + 1) % 4];
+    cambiarHueco(e, Object.assign({}, h, { bisagra: f[0], abre: f[1] }));
+    confirmarCambio(e.id, false);
+  }
+  // Con las flechas recorre la pared; al llegar a la esquina, pasa a la siguiente
+  function empujarHueco(e, h, dx, dy, paso) {
+    const m = huecoEnMuro(e, h), d = m.lado % 2 ? dy : dx;
+    if (!d) return;
+    const tope = largoMuro(e, m.lado) - m.ancho, alFinal = d > 0 ? m.pos >= tope - 1e-6 : m.pos <= 1e-6;
+    // En la esquina: de arriba o abajo se pasa a derecha (avanzando) o izquierda; de los lados, a abajo o arriba
+    const lado = !alFinal ? m.lado : m.lado % 2 ? (d > 0 ? 2 : 0) : (d > 0 ? 1 : 3);
+    const pos = !alFinal ? m.pos + d * paso : m.lado === 1 || m.lado === 2 ? largoMuro(e, lado) : 0;
+    cambiarHueco(e, ponerEnMuro(e, h, lado, pos));
+    confirmarCambio(e.id, false);
+  }
+
+  const punto = (ev) => { const c = svg.getBoundingClientRect(); return { x: cam.x + (ev.clientX - c.left) / cam.e, y: cam.y + (ev.clientY - c.top) / cam.e }; };
+  // Puerta o ventana bajo el puntero; primero, las de la estancia elegida
+  function huecoBajo(ev) {
+    const { x, y } = punto(ev);
+    for (const e of piezas.slice().sort((a, b) => (b.id === elegida) - (a.id === elegida))) {
+      const h = e.huecos.find((q) => { const z = zonaHueco(e, q); return x >= z.x && x <= z.x + z.width && y >= z.y && y <= z.y + z.height; });
+      if (h) return { e, h };
+    }
+    return null;
+  }
   // Estancia bajo el puntero. Si hay varias, la más pequeña: así ninguna queda atrapada debajo de otra
   function bajo(ev) {
-    const c = svg.getBoundingClientRect(), x = cam.x + (ev.clientX - c.left) / cam.e, y = cam.y + (ev.clientY - c.top) / cam.e;
+    const { x, y } = punto(ev);
     return piezas.filter((e) => { const o = ocupa(e); return x >= e.x && x <= e.x + o.w && y >= e.y && y <= e.y + o.h; })
       .sort((a, b) => a.area - b.area)[0] || null;
   }
@@ -533,22 +734,29 @@
     try { svg.releasePointerCapture(g.puntero); } catch (e) { /* ya estaba suelto */ }
     plano.classList.remove("moviendo");
     const e = g.id && pieza(g.id);
+    if (g.h) {
+      if (cancelar) cambiarHueco(e, g.h);
+      else if (g.movido) { confirmarCambio(g.id, false); return; }
+      else { enfocarHueco(e, g.h); return; }
+      pintarEditor();
+      return;
+    }
     if (e && g.movido) {
       if (cancelar) { e.x = g.x; e.y = g.y; }
       if (e.x !== g.x || e.y !== g.y) { confirmarCambio(g.id, true); return; }
     }
     if (!g.movido && !cancelar) {
-      elegida = g.id;
+      elegida = g.id; huecoElegido = null;
       if (e) nodos.get(g.id).focus({ preventScroll: true });
     }
     pintarEditor();
   }
   svg.addEventListener("pointerdown", (ev) => {
     if (gesto || !ev.isPrimary || ev.button !== 0) return;
-    const e = bajo(ev);
+    const hb = huecoBajo(ev), e = hb ? hb.e : bajo(ev);
     // En una zona vacía, el dedo mueve la página; con ratón o a pantalla completa, desplaza el lienzo
     const desplaza = !e && (ev.pointerType === "mouse" || ampliado);
-    gesto = { puntero: ev.pointerId, id: e ? e.id : null, px: ev.clientX, py: ev.clientY, x: e ? e.x : cam.x, y: e ? e.y : cam.y, movido: false, guias: [], desplaza };
+    gesto = { puntero: ev.pointerId, id: e ? e.id : null, px: ev.clientX, py: ev.clientY, x: e ? e.x : cam.x, y: e ? e.y : cam.y, movido: false, guias: [], desplaza, h: hb ? hb.h : null };
     if (e || desplaza) try { svg.setPointerCapture(ev.pointerId); } catch (err) { /* el puntero ya se levantó */ }
   });
   svg.addEventListener("pointermove", (ev) => {
@@ -558,10 +766,14 @@
     if (!g.movido) {
       if (Math.hypot(dx, dy) < ARRASTRE) return;
       g.movido = true;
-      if (g.id) { elegida = g.id; nodos.get(g.id).focus({ preventScroll: true }); }
+      if (g.h) enfocarHueco(pieza(g.id), g.h);
+      else if (g.id) { elegida = g.id; huecoElegido = null; nodos.get(g.id).focus({ preventScroll: true }); }
       if (g.id || g.desplaza) plano.classList.add("moviendo");
     }
-    if (g.id) {
+    if (g.h) {
+      const e = pieza(g.id), q = punto(ev);
+      cambiarHueco(e, moverHueco(e, hueco(e, g.h.id), q.x, q.y));
+    } else if (g.id) {
       const e = pieza(g.id);
       const r = encajar(Object.assign({}, e, { x: g.x + dx / cam.e, y: g.y + dy / cam.e }), piezas.filter((o) => o !== e), { tabique: estado.tabique, umbral: UMBRAL / cam.e });
       e.x = r.x; e.y = r.y; g.guias = r.guias;
@@ -577,26 +789,32 @@
   window.addEventListener("pointerup", (ev) => { if (gesto && ev.pointerId === gesto.puntero) soltarGesto(true); }); // levantado fuera del lienzo
   svg.addEventListener("mousedown", (ev) => ev.preventDefault());        // el foco lo lleva soltarGesto, a la estancia correcta
   // Refuerzo de touch-action, por si el navegador no lo aplica dentro de un SVG
-  svg.addEventListener("touchstart", (ev) => { if (ev.cancelable && (ampliado || ev.target.closest(".cq-pieza"))) ev.preventDefault(); }, { passive: false });
+  svg.addEventListener("touchstart", (ev) => { if (ev.cancelable && (ampliado || ev.target.closest(".cq-pieza, .cq-hueco"))) ev.preventDefault(); }, { passive: false });
 
   svg.addEventListener("focusin", (ev) => {
-    const g = ev.target.closest(".cq-pieza");
+    const g = ev.target.closest(".cq-pieza, .cq-hueco");
     if (!g || gesto) return;
-    elegida = g.dataset.id;
+    elegida = g.dataset.id; huecoElegido = g.dataset.hueco || null;
     if (!cam.auto) reajustar(elegida);
     pintarEditor();
   });
   const FLECHAS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   svg.addEventListener("keydown", (ev) => {
-    const g = ev.target.closest(".cq-pieza");
+    const g = ev.target.closest(".cq-pieza, .cq-hueco");
     if (!g || gesto || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    const e = pieza(g.dataset.id), f = FLECHAS[ev.key];
-    if (f) {
+    const e = pieza(g.dataset.id), f = FLECHAS[ev.key], h = hueco(e, g.dataset.hueco);
+    if (h) {
+      if (f) empujarHueco(e, h, f[0], f[1], ev.shiftKey ? 0.5 : PASO);
+      else if ((ev.key === "a" || ev.key === "A") && h.tipo === "puerta") cambiarApertura(e, h);
+      else if (ev.key === "Delete" || ev.key === "Backspace") quitarHueco(e, h.id);
+      else if (ev.key === "Enter" || ev.key === " ") enfocarHueco(e, h);
+      else return;
+    } else if (f) {
       const paso = ev.shiftKey ? 0.5 : PASO;
       e.x = mm(e.x + f[0] * paso); e.y = mm(e.y + f[1] * paso);
       confirmarCambio(e.id, true);
     } else if (ev.key === "r" || ev.key === "R") girarPieza(e.id);
-    else if (ev.key === "Enter" || ev.key === " ") { elegida = e.id; pintarEditor(); }
+    else if (ev.key === "Enter" || ev.key === " ") { elegida = e.id; huecoElegido = null; pintarEditor(); }
     else return;
     ev.preventDefault();
   });
@@ -619,7 +837,7 @@
       if (gesto && gesto.movido && gesto.id) soltarGesto(true);
       else if (ampliado) ampliar(false);
     } else if (ev.key === "Tab" && ampliado) {            // el tabulador no sale de la capa
-      const l = Array.from(editor.querySelectorAll("button, .cq-pieza")).filter((b) => b.getClientRects().length);
+      const l = Array.from(editor.querySelectorAll("button, input, .cq-pieza, .cq-hueco")).filter((b) => b.getClientRects().length);
       const i = l.indexOf(document.activeElement), fin = ev.shiftKey ? 0 : l.length - 1;
       if (i === -1 || i === fin) { ev.preventDefault(); l[ev.shiftKey ? l.length - 1 : 0].focus(); }
     }
@@ -633,16 +851,41 @@
     else if (b.hasAttribute("data-ampliar")) ampliar(true);
     else if (b.hasAttribute("data-listo")) ampliar(false);
     else if (b.hasAttribute("data-girar")) girarPieza(elegida);
+    else if (b.dataset.nuevo) anadirHueco(b.dataset.nuevo);
+    else if (b.hasAttribute("data-apertura")) cambiarApertura(pieza(elegida), hueco(pieza(elegida), huecoElegido));
+    else if (b.hasAttribute("data-quitar-hueco")) quitarHueco(pieza(elegida), huecoElegido);
     else if (b.hasAttribute("data-medidas")) {
       const f = Array.from(form.querySelectorAll("[data-fila]")).find((el) => el.dataset.id === elegida);
       ampliar(false);
       if (f) { f.scrollIntoView({ block: "center" }); f.querySelector('[name="largo"]').focus({ preventScroll: true }); }
     } else if (b.hasAttribute("data-ordenar")) {
-      if (!window.confirm("¿Volver a ordenar las estancias? Se pierde la colocación que has hecho; las medidas se quedan igual.")) return;
+      if (!window.confirm("¿Volver a ordenar las estancias? Se pierde la colocación que has hecho; las medidas, las puertas y las ventanas se quedan igual.")) return;
       estado.estancias = estado.estancias.map((e) => Object.assign({}, e, { x: null, y: null }));
       movidas.clear(); cam.auto = true;
       pintar();
     }
+  });
+  $("ancho-hueco").addEventListener("input", (ev) => {
+    const e = pieza(elegida), h = hueco(e, huecoElegido), n = medida(ev.target.value);
+    if (!h || !n) return;
+    cambiarHueco(e, Object.assign({}, h, { ancho: n }));
+    confirmarCambio(e.id, false);
+  });
+  $("ancho-hueco").addEventListener("blur", () => setTimeout(pintarEditor, 0)); // vuelve a enseñar la medida que vale
+
+  // Ejemplo: se abre encima de lo que tenga la persona y, al salir, vuelve lo suyo
+  function verEjemplo(si) {
+    if (si === !!propio) return;
+    if (ampliado) ampliar(false);
+    if (si) { propio = estado; estado = migrar(JSON.parse(JSON.stringify(EJEMPLO))); } else { estado = propio; propio = null; }
+    elegida = huecoElegido = null; cam.auto = true;
+    montar(); pintar();
+    (si ? $("es-ejemplo") : form).scrollIntoView({ block: "start" });
+    (si ? $("salir") : form.querySelector('[name="largo"]')).focus({ preventScroll: true });
+  }
+  document.addEventListener("click", (ev) => {
+    if (ev.target.closest("[data-ejemplo]")) verEjemplo(true);
+    else if (ev.target.closest("[data-salir]")) verEjemplo(false);
   });
   $("tabique").addEventListener("change", (ev) => { estado.tabique = Number(ev.target.value); guardar(); });
   salida.addEventListener("change", (ev) => {
@@ -670,6 +913,9 @@
 
   estado.vista = colocado() ? "colocar" : "estancias";    // quien ya ha colocado algo vuelve a su distribución
   montar();
+  // Sin medidas, el ejemplo se ve desde el principio: junto al formulario en pantallas anchas y encima en el móvil (estilos.css)
+  $("muestra").innerHTML = muestra();
+  if (!estado.estancias.some(visible)) form.insertAdjacentHTML("beforebegin", `<div class="cq-muestra-movil">${muestra()}</div>`);
   form.addEventListener("input", pintar);
   form.addEventListener("submit", (e) => { e.preventDefault(); pintar(); salida.focus(); salida.scrollIntoView({ behavior: "smooth", block: "start" }); });
   form.addEventListener("click", (e) => {
@@ -682,6 +928,7 @@
       if (!filas.children.length) filas.insertAdjacentHTML("beforeend", fila());
       pintar();
     } else if (e.target.closest("[data-borrar]")) {
+      if (propio) { verEjemplo(false); return; }
       if (!window.confirm("¿Borrar todas las medidas de este dispositivo?")) return;
       store.del();
       estado = migrar(null); movidas.clear(); cam.auto = true;

@@ -805,6 +805,24 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-svg .cq-tn { font-weight: 500; }
 .cq-svg .cq-tm { font-size: .85em; fill: var(--fg-soft); }
 .cq-svg .cq-esc line { stroke: var(--fg); stroke-width: .05; }
+/* Ejemplo mientras no hay medidas: en el resultado o, en el móvil, encima del formulario */
+.cq-muestra { margin: 1rem 0 0; }
+.cq-muestra figcaption { margin-bottom: .8rem; font-weight: 500; line-height: 1.35; color: var(--fg); }
+.cq-muestra figcaption small { display: block; font-weight: 400; font-size: .82rem; color: var(--fg-soft); }
+.cq-muestra .cq-mapa { height: auto; margin: 0 auto; --bg-2: var(--bg); }
+.cq-muestra .btn { margin-top: 1rem; }
+.cq-muestra-movil { display: none; }
+@media (max-width: 900px) {
+  .cq-muestra-movil { display: block; }
+  .cq-muestra-movil .cq-muestra { margin-top: 0; }
+  .cq-muestra-movil .btn { width: 100%; }
+  .cq-muestra-movil ~ .calc-salida [data-muestra] { display: none; }
+}
+.cq-aviso-ejemplo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; margin-bottom: 1.2rem; padding: .8rem 1rem; background: var(--bg-2); border-left: 3px solid var(--accent); scroll-margin-top: calc(var(--header-h) + 16px); }
+.cq-aviso-ejemplo p { flex: 1 1 14rem; margin: 0; font-size: .92rem; line-height: 1.4; }
+/* En el móvil, «Ver el croquis» va pegado abajo mientras se rellena la lista */
+.cq .calc-form > .cq-ver { display: flex; }
+@media (max-width: 900px) { .cq .calc-form > .cq-ver { position: sticky; bottom: 12px; z-index: 2; box-shadow: 0 0 0 6px var(--bg-2); } }
 /* Las dos vistas del dibujo */
 .cq-vistas { display: flex; margin: 0 0 1rem; padding: 0; border: 1px solid var(--line); border-radius: 3px; }
 .cq-vistas label { flex: 1; position: relative; cursor: pointer; }
@@ -819,7 +837,10 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-barra { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; height: 60px; margin-bottom: .5rem; overflow-anchor: none; }
 .cq-barra p { min-width: 0; max-width: 100%; margin: 0; font-size: .92rem; line-height: 1.35; }
 .cq-barra .cq-una { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cq-barra > div { display: flex; flex: none; gap: .5rem; }
+.cq-barra > div { display: flex; flex: none; align-items: center; gap: .4rem; }
+.cq-editor .cq-barra .btn { padding: .4rem .55rem; font-size: .86rem; white-space: nowrap; }
+.cq-barra label { display: flex; align-items: center; gap: .35rem; font-size: .88rem; }
+.cq-barra input { width: 4rem; height: 44px; padding: 0 .5rem; font: 400 16px var(--sans); color: var(--fg); background: var(--field); border: 1px solid var(--line); border-radius: 3px; }
 @media (max-width: 600px) { .cq-barra { flex-direction: column; align-items: flex-start; justify-content: center; height: 84px; } }
 .cq-editor .btn { min-height: 44px; min-width: 44px; padding: .4rem .9rem; font-size: .9rem; }
 .cq-plano { height: clamp(320px, 62vh, 560px); background: var(--bg-2); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
@@ -835,7 +856,17 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-p { fill: color-mix(in srgb, var(--accent) 10%, transparent); stroke: var(--fg); stroke-width: 1.5px; }
 .cq-p.ext { fill: transparent; stroke-dasharray: 6 4; }
 .cq-pieza { cursor: grab; outline: none; }
-.cq-pieza, .cq-pieza * { touch-action: none; }
+.cq-pieza, .cq-pieza *, .cq-hueco, .cq-hueco * { touch-action: none; }
+/* Puertas y ventanas: la tapa borra el trozo de pared */
+.cq-tapa { fill: var(--bg-2); stroke: none; }
+.cq-trazo { fill: none; stroke: var(--fg); stroke-width: 1.5px; }
+.cq-arco { fill: none; stroke: var(--fg-soft); stroke-width: 1px; }
+.cq-agarre { fill: transparent; stroke: none; }
+.cq-hueco { cursor: grab; outline: none; }
+.cq-hueco.sel .cq-trazo { stroke: var(--accent); stroke-width: 2.5px; }
+.cq-hueco.sel .cq-arco { stroke: var(--accent); }
+.cq-hueco.sel .cq-agarre { fill: color-mix(in srgb, var(--accent) 16%, transparent); }
+.cq-hueco:focus-visible .cq-agarre { stroke: var(--accent); stroke-width: 1.5px; }
 .cq-pieza.sel .cq-p { stroke: var(--accent); stroke-width: 3px; }
 .cq-pieza:focus-visible .cq-p { stroke: var(--accent); stroke-width: 4px; }
 .cq-pieza.mueve .cq-p { fill: color-mix(in srgb, var(--accent) 22%, transparent); }
