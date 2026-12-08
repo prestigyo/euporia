@@ -46,7 +46,7 @@ Todas hacen las cuentas en el navegador. Estilos con las clases `.calc*` de `est
 | `/off-market/cuanta-hipoteca-puedo-pedir/` | `off-market-hipoteca.html` | `hipoteca.js` | Contacto a intermediario con consentimiento |
 | `/valorar-visita/` | `valorar-visita.html` | `visita.js` | Para compradores, durante la visita; ajuste máx. ±15 % |
 | `/valorar-mi-casa/` | `valorar-mi-casa.html` | `conceptual.js` | Para propietarios: valor sin metros (ver abajo) |
-| `/documentos/planos-de-la-vivienda/croquis/` | `documentos-planos-croquis.html` | `croquis.js` | Croquis de medidas por estancias (rectangulares o en L), que se pueden colocar en su sitio con puertas y ventanas (distribución aproximada, con las medidas totales de punta a punta) y compartir como imagen; no es un plano y lo dice. Casos de prueba en la cabecera |
+| `/documentos/planos-de-la-vivienda/croquis/` | `documentos-planos-croquis.html` | `croquis.js` | Croquis de medidas por estancias (rectangulares o en L), que se pueden colocar en su sitio con puertas y ventanas (distribución aproximada, con las medidas totales de punta a punta) y compartir como imagen; se pueden guardar varios en el navegador; no es un plano y lo dice. Casos de prueba en la cabecera |
 | `/documentos/valor-de-referencia/calculadora/` | `documentos-valor-de-referencia-calculadora.html` | `valor-referencia.js` | ITP sobre el mayor entre precio y valor de referencia; tipos de la Comunidad Valenciana en `TIPO_CV` |
 | `/documentos/para-vender/` | `documentos-para-vender.html` | `documentos-venta.js` | Documentos para vender según el caso; cada dato con su fuente en la página |
 | `/vender-sin-publicar/preparar-ficha/` | `vender-preparar-ficha.html` | `ficha.js` | Ficha ciega off-market, cinco niveles |
