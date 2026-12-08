@@ -9,7 +9,8 @@
    En la segunda vista se añaden puertas y ventanas a cada estancia: van pegadas
    a su pared, se arrastran por ella y la siguen al moverla o girarla.
    Una estancia en forma de L se escribe con su largo y su ancho totales y con el
-   trozo que le falta en una esquina para ser un rectángulo (recorte).
+   trozo que le falta en una esquina para ser un rectángulo (recorte). En el formulario se escribe
+   pared a pared: cada lado tiene una letra en el dibujo y su casilla (ROLES, deducir).
    Cuando las estancias interiores están juntas, se acota cuánto mide la casa de punta
    a punta (totales): no cuenta los exteriores ni el grosor de los muros de fuera.
    Sin medidas escritas se enseña un ejemplo (EJEMPLO), que se puede abrir y
@@ -38,6 +39,8 @@
    paredes del rincón de una L: 4 + el lado hacia el que miran.
    recorte es opcional: { largo, ancho, esquina }, con esquina 0 arriba a la izquierda,
    1 arriba a la derecha, 2 abajo a la derecha y 3 abajo a la izquierda, también SIN girar.
+   recorte.lados es opcional: lo escrito en las casillas, [[total, falta, queda] a lo largo, lo mismo a lo ancho]. Solo
+   está si se escribió algún «queda»; las medidas que valen son siempre largo, ancho y recorte. No va en los enlaces.
    Si al recorte le falta una medida o no es menor que la estancia, cuenta como rectángulo.
    Largo y ancho, como se escribieron. x e y valen null
    hasta que la persona mueve o gira alguna estancia: la colocación automática
@@ -80,6 +83,10 @@
    - C.moverHueco(ele, puerta, 4, 1.4) → lado 4 (la pared del rincón que mira arriba), pos 3.6.
    - Giro: una L tiene cuatro posiciones. Girada cuatro veces vuelve a ser la misma; girada dos, la esquina pasa de 1 a 3 y sus huecos, a la pared opuesta.
 
+   Casos de prueba de los lados de la L ([total, falta, queda]):
+   - C.deducir(["", "2", "3"]) → total "5,00", falta "2". C.deducir(["5", "", "3"]) → total "5", falta "2,00".
+     C.deducir(["5", "2", ""]) → igual. Con una sola medida, o si queda más que el total, no inventa nada.
+
    Casos de prueba de las medidas totales (salón 5×4 en (0, 0) y cocina 3×2,5 en (5.1, 0)):
    - C.totales([salón, cocina]) → { x: 0, y: 0, w: 8.1, h: 4, exterior: false }. Con una terraza 5×1,3 en (0, -1.4), lo mismo y exterior: true.
    - Con la cocina en (5.5, 0) están separadas (más de JUNTAS) → null. Con una sola estancia interior → null.
@@ -114,6 +121,26 @@
   function recorteDe(e) {
     const r = e.recorte, l = r ? medida(r.largo) : 0, a = r ? medida(r.ancho) : 0;
     return l > 0 && a > 0 && l < medida(e.largo) && a < medida(e.ancho) ? { largo: l, ancho: a, esquina: r.esquina } : null;
+  }
+  /* Lados de una L, de la A a la F en el sentido de las agujas del reloj. A, C y E van a lo largo; B, D y F, a lo ancho.
+     En cada sentido hay tres: 0, el total (de punta a punta); 1, lo que falta (la pared del rincón), y 2, lo que queda.
+     El total es la suma de los otros dos, así que con dos basta. A es siempre el total a lo largo: la letra sigue a su
+     pared al girar. ROLES[esquina % 2][lado] dice cuál es cada uno */
+  const ROLES = [[0, 2, 1, 1, 2, 0], [0, 0, 2, 1, 1, 2]], HOLGURA = 0.101;   // HOLGURA: metros (10 cm) que pueden bailar las tres medidas sin avisar
+  // [total, falta, queda], como se escribieron → el total y lo que falta, calculados si no están
+  function deducir(l) {
+    const [T, F, Q] = l.map(medida), txt = (n) => (n > LIMITE_CM ? String(Math.round(n * 100)) : n.toFixed(2).replace(".", ","));
+    return { total: !T && F && Q ? txt(F + Q) : l[0], falta: !F && T && Q && T > Q ? txt(T - Q) : l[1] };
+  }
+  // Lo que va en las casillas: lo que se escribió (recorte.lados) si cuadra con las medidas guardadas; si no, estas
+  function ladosDe(e) {
+    const r = e.recorte, l = r.lados, base = [[e.largo || "", r.largo || "", ""], [e.ancho || "", r.ancho || "", ""]];
+    return l && l.every((x, i) => { const d = deducir(x); return d.total === base[i][0] && d.falta === base[i][1]; }) ? l : base;
+  }
+  // Las seis esquinas de una L de W × H a la que le falta w × h, sin girar: el lado n va de la n a la siguiente
+  function esquinasLados(W, H, w, h, esquina) {
+    return [[[W, H], [0, H], [0, h], [w, h], [w, 0], [W, 0]], [[W, H], [0, H], [0, 0], [W - w, 0], [W - w, h], [W, h]],
+      [[0, 0], [W, 0], [W, H - h], [W - w, H - h], [W - w, H], [0, H]], [[0, 0], [W, 0], [W, H], [w, H], [w, H - h], [0, H - h]]][esquina];
   }
   // filas = [{ nombre, largo, ancho, recorte }] con largo y ancho ya en metros
   function calcular(filas) {
@@ -202,6 +229,11 @@
       const r = e.recorte;
       if (r && typeof r === "object") n2.recorte = Object.assign({}, r, { largo: txt(r.largo), ancho: txt(r.ancho), esquina: [0, 1, 2, 3].includes(r.esquina) ? r.esquina : 1 });
       else delete n2.recorte;
+      if (n2.recorte && "lados" in n2.recorte) {
+        const l = n2.recorte.lados;
+        if (Array.isArray(l) && l.length === 2 && l.every((x) => Array.isArray(x) && x.length === 3)) n2.recorte.lados = l.map((x) => x.map(txt));
+        else delete n2.recorte.lados;
+      }
       return n2;
     });
     return Object.assign({}, g, "titulo" in g ? { titulo: txt(g.titulo) } : null, { v: Math.max(2, numero(g.v) ? g.v : 2), tabique: TABIQUES.includes(g.tabique) ? g.tabique : TABIQUE,
@@ -404,7 +436,7 @@
       return conDatos(c) ? c : null;
     } catch (e) { return null; }
   }
-  window.EuporiaCroquis = { calcular, medida, migrar, archivar, aEnlace, deEnlace, colocarInicial, encajar, solapes, totales, girar, huecoEnMuro, moverHueco, fondoHueco, huecoNuevo };
+  window.EuporiaCroquis = { calcular, medida, migrar, archivar, aEnlace, deEnlace, deducir, esquinasLados, colocarInicial, encajar, solapes, totales, girar, huecoEnMuro, moverHueco, fondoHueco, huecoNuevo };
   if (!form || !salida) return;
 
   /* ---------- Utilidades ---------- */
@@ -450,25 +482,43 @@
     usados.add("e" + n);
     return "e" + n;
   }
-  const ESQUINAS = ["Arriba a la izquierda", "Arriba a la derecha", "Abajo a la derecha", "Abajo a la izquierda"];
+  const ESQUINAS = ["arriba a la izquierda", "arriba a la derecha", "abajo a la derecha", "abajo a la izquierda"];
+  const ICONOS = ["M14 4H36V28H4V15H14Z", "M4 4H26V15H36V28H4Z", "M4 4H36V17H26V28H4Z", "M4 4H36V28H14V17H4Z"];
+  const LETRAS = "ABCDEF", NUEVA = 2;                     // NUEVA: esquina que falta al marcar «Tiene forma de L»
   function fila(d) {
-    const i = ++serie, f = d || {}, r = f.recorte || { esquina: 1 };
-    return `<fieldset class="cq-fila" data-fila data-id="${esc(f.id || idNuevo())}">
+    const i = ++serie, f = d || {}, r = f.recorte || { esquina: NUEVA }, l = ladosDe({ largo: f.largo, ancho: f.ancho, recorte: r }), par = r.esquina % 2;
+    return `<fieldset class="cq-fila${f.recorte ? " cq-es-ele" : ""}" data-fila data-id="${esc(f.id || idNuevo())}" data-par="${par}">
       <legend class="sr-only">Estancia</legend>
       <label class="campo cq-nombre"><span>Estancia</span><input type="text" name="nombre" list="cq-sugeridas" autocomplete="off" value="${esc(f.nombre || "")}" placeholder="Salón" id="cq-n-${i}"></label>
-      <label class="campo"><span>Largo <span data-total-de hidden>total </span><small>(m)</small></span><input type="text" inputmode="decimal" name="largo" autocomplete="off" value="${esc(f.largo || "")}"></label>
-      <label class="campo"><span>Ancho <span data-total-de hidden>total </span><small>(m)</small></span><input type="text" inputmode="decimal" name="ancho" autocomplete="off" value="${esc(f.ancho || "")}"></label>
+      <label class="campo cq-recta"><span>Largo <small>(m)</small></span><input type="text" inputmode="decimal" name="largo" autocomplete="off" value="${esc(f.largo || "")}"></label>
+      <label class="campo cq-recta"><span>Ancho <small>(m)</small></span><input type="text" inputmode="decimal" name="ancho" autocomplete="off" value="${esc(f.ancho || "")}"></label>
       <button class="cq-quitar" type="button" data-quitar aria-label="Quitar esta estancia" title="Quitar">×</button>
       <label class="cq-ele"><input type="checkbox" name="ele"${f.recorte ? " checked" : ""}><span>Tiene forma de L</span></label>
       <div class="cq-recorte" data-recorte${f.recorte ? "" : " hidden"}>
+        <div class="cq-formas" role="radiogroup" aria-label="Forma de la L en el dibujo"><p>Elige cómo es:</p>${ICONOS.map((p, n) => `<label><input type="radio" name="forma-${i}" value="${n}"${n === r.esquina ? " checked" : ""} aria-label="Con el rincón ${ESQUINAS[n]}"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="${p}"/></svg></label>`).join("")}</div>
+        <svg class="cq-lados" viewBox="0 0 220 166" aria-hidden="true"></svg>
+        <p>Mide cada pared y escribe su medida en la casilla de su letra. Si te falta alguna, se calcula con las demás cuando se puede. El dibujo es orientativo.</p>
+        ${LETRAS.split("").map((t, n) => `<label class="campo"><span>Lado ${t} <small>(m)</small></span><input type="text" inputmode="decimal" name="lado" data-lado="${n}" autocomplete="off" value="${esc(l[n % 2][ROLES[par][n]])}"><small data-sale></small></label>`).join("")}
         <p class="cq-pega" data-pega aria-live="polite"></p>
-        <div><svg viewBox="0 0 100 70" aria-hidden="true"><path class="cq-falta"/><path class="cq-forma"/></svg>
-        <p>Arriba, el largo y el ancho totales, como si fuera un rectángulo. Aquí, el trozo que le falta.</p></div>
-        <label class="campo"><span>Largo que falta <small>(m)</small></span><input type="text" inputmode="decimal" name="falta-largo" autocomplete="off" value="${esc(r.largo || "")}"></label>
-        <label class="campo"><span>Ancho que falta <small>(m)</small></span><input type="text" inputmode="decimal" name="falta-ancho" autocomplete="off" value="${esc(r.ancho || "")}"></label>
-        <label class="campo cq-esquina"><span>Esquina que falta en el dibujo</span><select name="falta-esquina">${ESQUINAS.map((t, n) => `<option value="${n}"${n === r.esquina ? " selected" : ""}>${t}</option>`).join("")}</select></label>
       </div>
     </fieldset>`;
+  }
+  const casillas = (el) => Array.from(el.querySelectorAll("[data-lado]"));
+  // Lo escrito en las casillas: [[total, falta, queda] a lo largo, lo mismo a lo ancho]
+  function leerLados(el) {
+    const l = [["", "", ""], ["", "", ""]];
+    casillas(el).forEach((c, n) => { l[n % 2][ROLES[el.dataset.par][n]] = c.value; });
+    return l;
+  }
+  const primera = (el) => el.querySelector(el.classList.contains("cq-es-ele") ? "[data-lado]" : '[name="largo"]');
+  // Al marcar la L, el largo y el ancho escritos pasan a sus lados; al desmarcarla, vuelven
+  function alternarEle(el) {
+    const l = leerLados(el);
+    ["largo", "ancho"].forEach((n, eje) => {
+      const recta = el.querySelector(`[name="${n}"]`), total = deducir(l[eje]).total;
+      if (!el.querySelector('[name="ele"]').checked) recta.value = total;
+      else if (total !== recta.value) casillas(el).find((c, i) => i % 2 === eje && ROLES[el.dataset.par][i] === 0).value = recta.value;
+    });
   }
   function montar() {
     const filas = estado.estancias.length ? estado.estancias : INICIALES.map((n) => ({ nombre: n }));
@@ -511,31 +561,56 @@
     return Array.from(form.querySelectorAll("[data-fila]")).map((el) => {
       const v = (n) => el.querySelector(`[name="${n}"]`).value, id = el.dataset.id;
       const e = Object.assign({ id, x: null, y: null, giro: 0 }, antes.get(id), { nombre: v("nombre"), largo: v("largo"), ancho: v("ancho") });
-      if (!el.querySelector('[name="ele"]').checked) delete e.recorte;
-      else e.recorte = Object.assign({}, e.recorte, { largo: v("falta-largo"), ancho: v("falta-ancho"), esquina: (Number(v("falta-esquina")) + 4 - Number(el.dataset.giro || 0)) % 4 });
+      if (!el.querySelector('[name="ele"]').checked) { delete e.recorte; return e; }
+      const l = leerLados(el), [a, b] = l.map(deducir);
+      e.largo = a.total; e.ancho = b.total;
+      e.recorte = Object.assign({}, e.recorte, { largo: a.falta, ancho: b.falta, esquina: (Number(el.querySelector(".cq-formas :checked").value) + 4 - Number(el.dataset.giro || 0)) % 4 });
+      if (l[0][2] || l[1][2]) e.recorte.lados = l; else delete e.recorte.lados;
       return e;
     });
   }
-  // La esquina se nombra como se ve en el dibujo: si la estancia está girada en «Colocar en su sitio», girada también aquí
+  // La L se enseña como se ve en el dibujo: si está girada en «Colocar en su sitio», girada también aquí, con cada letra en su pared
+  function dibujoLados(r, g) {
+    // Siempre ocupa 150 × 110, también girada, para que quepan las dos letras del rincón
+    const en = (g ? esquinasLados(110, 150, 56, 76, r.esquina).map(([x, y]) => [150 - y, x]) : esquinasLados(150, 110, 76, 56, r.esquina)).map(([x, y]) => [x + 35, y + 28]);
+    return `<path class="cq-forma" d="M${en.map((p) => p.join(" ")).join("L")}Z"/>` + en.map(([x, y], n) => {
+      const [x2, y2] = en[(n + 1) % 6], d = Math.hypot(x2 - x, y2 - y), px = (x + x2) / 2 + (y2 - y) / d * 14, py = (y + y2) / 2 - (x2 - x) / d * 14;
+      return `<g data-pared="${n}"><path d="M${x} ${y}L${x2} ${y2}"/><text x="${px}" y="${py + 5.5}">${LETRAS[n]}</text></g>`;
+    }).join("");
+  }
+  // Qué falta o qué no cuadra en un eje (0, a lo largo: A, C y E; 1, a lo ancho: B, D y F)
+  function revisarEje(l, par, eje) {
+    const [T, F, Q] = l.map(medida), letra = (rol) => LETRAS.split("").find((t, n) => n % 2 === eje && ROLES[par][n] === rol);
+    const van = [T, F, Q].filter(Boolean).length, sin = [0, 1, 2].filter((r) => ![T, F, Q][r]).map(letra).sort();
+    if (van < 2) return { falta: van ? sin.join(" o ") : `dos de estos tres: ${sin[0]}, ${sin[1]} y ${sin[2]}` };
+    const dos = [letra(1), letra(2)].sort();
+    if (T && (F >= T || Q >= T)) return { mal: `El lado ${letra(0)} va de punta a punta: tiene que medir más que ${dos[0]} y más que ${dos[1]}.` };
+    if (van === 3 && Math.abs(T - F - Q) > HOLGURA) return { mal: `${dos[0]} y ${dos[1]} suman ${dec(F + Q)} m, pero ${letra(0)} mide ${dec(T)} m. Tendrían que coincidir: revisa esas medidas.` };
+    return {};
+  }
   function verEles() {
     const por = new Map(estado.estancias.map((e) => [e.id, e]));
     form.querySelectorAll("[data-fila]").forEach((el) => {
       const e = por.get(el.dataset.id), r = e && e.recorte, q = (n) => el.querySelector(n);
+      el.classList.toggle("cq-es-ele", !!r);
       q("[data-recorte]").hidden = !r;
-      el.querySelectorAll("[data-total-de]").forEach((s) => { s.hidden = !r; });
-      ["largo", "ancho"].forEach((n) => q(`[name="${n}"]`).classList.toggle("cq-pide", !!r && !medida(e[n])));
       if (!r) { el.dataset.giro = 0; return; }
-      const g = estado.vista === "colocar" && e.giro === 90 ? 90 : 0, bien = recorteDe(e);
-      el.dataset.giro = g / 90;
-      q('[name="falta-esquina"]').value = String((r.esquina + g / 90) % 4);
-      // Sin medidas que valgan, una L cualquiera que enseñe la esquina elegida
-      const m = Object.assign({}, bien ? e : { largo: 5, ancho: 3.5, recorte: { largo: 2, ancho: 1.5, esquina: r.esquina } }, { giro: g });
-      const o = ocupa(m), k = Math.min(96 / o.w, 66 / o.h), en = (d) => { q(d).setAttribute("transform", `translate(${50 - o.w * k / 2} ${35 - o.h * k / 2}) scale(${k})`); return q(d); };
-      en(".cq-forma").setAttribute("d", contorno(m, 0, 0));
-      en(".cq-falta").setAttribute("d", `M0 0H${o.w}V${o.h}H0Z`);
-      const sin = ["largo", "ancho"].filter((n) => !medida(e[n])), falta = !medida(r.largo) || !medida(r.ancho);
-      const pega = sin.length ? `Escribe arriba el ${sin.join(" y el ")} ${sin.length > 1 ? "totales" : "total"}. Sin ${sin.length > 1 ? "esas medidas" : "esa medida"}, la estancia no sale en el dibujo.`
-        : bien ? "" : falta ? "Sin estas dos medidas, se cuenta como un rectángulo." : "El trozo que falta tiene que ser menor que la estancia, a lo largo y a lo ancho. Revisa las medidas.";
+      const g = estado.vista === "colocar" && e.giro === 90 ? 1 : 0, par = r.esquina % 2, l = ladosDe(e), cajas = casillas(el);
+      el.dataset.giro = g;
+      q(`.cq-formas [value="${(r.esquina + g) % 4}"]`).checked = true;
+      // Al elegir otra forma, cada medida sigue a su pared, aunque cambie de letra
+      if (Number(el.dataset.par) !== par) { el.dataset.par = par; cajas.forEach((c, n) => { c.value = l[n % 2][ROLES[par][n]]; }); }
+      const clave = r.esquina + "/" + g, svgL = q(".cq-lados");
+      if (svgL.dataset.clave !== clave) { svgL.dataset.clave = clave; svgL.innerHTML = dibujoLados(r, g); }
+      const ejes = [0, 1].map((eje) => revisarEje(l[eje], par, eje));
+      cajas.forEach((c, n) => {
+        const v = l[n % 2].map(medida), rol = ROLES[par][n], sale = v[rol] ? 0 : [v[1] && v[2] ? v[1] + v[2] : 0, v[0] && v[2] ? v[0] - v[2] : 0, v[0] && v[1] ? v[0] - v[1] : 0][rol];
+        c.classList.toggle("cq-pide", !v[rol] && !!ejes[n % 2].falta && l.some((x) => x.some(medida)));   // solo cuando ya ha empezado
+        c.parentNode.querySelector("[data-sale]").textContent = sale > 0 ? `Sale ${dec(sale)} m` : "";
+      });
+      const faltan = ejes.map((x) => x.falta).filter(Boolean);
+      const pega = (faltan.length ? [`Falta medir ${faltan.join(", y también ")}. ${medida(e.largo) && medida(e.ancho) ? "Mientras tanto, cuenta como un rectángulo." : "Sin eso, la estancia no sale en el dibujo."}`] : [])
+        .concat(ejes.map((x) => x.mal).filter(Boolean)).join(" ");
       if (q("[data-pega]").textContent !== pega) q("[data-pega]").textContent = pega;
     });
   }
@@ -1132,7 +1207,7 @@
     else if (b.hasAttribute("data-medidas")) {
       const f = Array.from(form.querySelectorAll("[data-fila]")).find((el) => el.dataset.id === elegida);
       ampliar(false);
-      if (f) { f.scrollIntoView({ block: "center" }); f.querySelector('[name="largo"]').focus({ preventScroll: true }); }
+      if (f) { f.scrollIntoView({ block: "center" }); primera(f).focus({ preventScroll: true }); }
     } else if (b.hasAttribute("data-ordenar")) {
       if (!window.confirm("¿Volver a ordenar las estancias? Se pierde la colocación que has hecho; las medidas, las puertas y las ventanas se quedan igual.")) return;
       estado.estancias = estado.estancias.map((e) => Object.assign({}, e, { x: null, y: null }));
@@ -1156,7 +1231,7 @@
     elegida = huecoElegido = null; cam.auto = true;
     montar(); pintar();
     (si ? $("es-ejemplo") : form).scrollIntoView({ block: "start" });
-    (si ? $("salir") : form.querySelector('[name="largo"]')).focus({ preventScroll: true });
+    (si ? $("salir") : primera(form.querySelector("[data-fila]"))).focus({ preventScroll: true });
   }
   document.addEventListener("click", (ev) => {
     if (ev.target.closest("[data-ejemplo]")) verEjemplo(true);
@@ -1351,12 +1426,18 @@
   // Sin medidas, el ejemplo se ve desde el principio: junto al formulario en pantallas anchas y encima en el móvil (estilos.css)
   $("muestra").innerHTML = muestra();
   if (!estado.estancias.some(visible)) form.insertAdjacentHTML("beforebegin", `<div class="cq-muestra-movil">${muestra()}</div>`);
-  form.addEventListener("input", pintar);
+  form.addEventListener("input", (ev) => { if (ev.target.name === "ele") alternarEle(ev.target.closest("[data-fila]")); pintar(); });
+  // La pared que se está escribiendo se resalta en el dibujo de las letras
+  ["focusin", "focusout"].forEach((n) => form.addEventListener(n, (ev) => {
+    if (!ev.target.dataset.lado) return;
+    const p = ev.target.closest("[data-fila]").querySelector(`[data-pared="${ev.target.dataset.lado}"]`);
+    if (p) p.classList.toggle("cq-toca", n === "focusin");
+  }));
   form.addEventListener("submit", (e) => { e.preventDefault(); pintar();
-    // Una L a medias, con el trozo escrito y sin su largo o su ancho, no se dibuja: se lleva a la persona a lo que falta
-    const coja = estado.estancias.find((q) => q.recorte && (q.recorte.largo.trim() || q.recorte.ancho.trim() || medida(q.largo) || medida(q.ancho)) && !(medida(q.largo) && medida(q.ancho)));
+    // Una L empezada que no se puede dibujar como L: se lleva a la persona a la casilla que falta
+    const coja = Array.from(form.querySelectorAll(".cq-es-ele")).find((el) => casillas(el).some((q) => medida(q.value)) && !recorteDe(estado.estancias.find((q) => q.id === el.dataset.id)));
     if (coja) {
-      const campo = Array.from(form.querySelectorAll("[data-fila]")).find((el) => el.dataset.id === coja.id).querySelector(".cq-pide");
+      const campo = coja.querySelector(".cq-pide") || primera(coja);
       campo.scrollIntoView({ block: "center" }); campo.focus({ preventScroll: true });
       return;
     }
