@@ -22,6 +22,10 @@ Cada archivo de contenido/ empieza con un bloque de datos entre líneas "---":
     bienestar:   si (opcional) muestra el teléfono 024 en el pie
     js:          (opcional) script(s) extra de estaticos/, sin extensión, separados por espacios (p. ej. ficha)
     aplicacion:  si (opcional) añade el Schema WebApplication (páginas que son una herramienta)
+    funciones:   (opcional, con aplicacion) lo que hace la herramienta, separado por « · »: va al Schema (featureList)
+    gratuita:    si (opcional, con aplicacion) el Schema dice que es de uso libre y sin coste (solo si Ramón lo ha decidido)
+    imagen:      (opcional) imagen para redes, de 1200 × 630, en estaticos/imagenes/ (p. ej. /imagenes/croquis.png)
+    imagen_alt:  texto alternativo de esa imagen
 Después va el cuerpo en HTML. Huecos disponibles:
     {{situaciones}} {{situaciones_mini}} {{form_familia}} {{form_familia:herencia}}
     {{form_propietario}} {{dialogo_offmarket}} {{comparativa}} {{cfg:clave}} {{revision}}
@@ -669,6 +673,14 @@ def schema(p: dict, paginas_por_ruta: dict, faqs: list) -> str:
                       "description": p["descripcion"], "applicationCategory": "LifestyleApplication",
                       "operatingSystem": "Web", "inLanguage": "es-ES",
                       "provider": {"@id": url_absoluta("/#organizacion")}})
+        app = grafo[-1]
+        if p.get("funciones"):
+            app["featureList"] = [f.strip() for f in p["funciones"].split(" · ") if f.strip()]
+        if p.get("gratuita") == "si":
+            app["isAccessibleForFree"] = True
+            app["offers"] = {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}
+        if p.get("imagen"):
+            app["screenshot"] = url_absoluta(p["imagen"])
     if faqs:
         grafo.append({"@type": "FAQPage", "@id": url + "#faq", "mainEntity": [
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faqs]})
@@ -801,7 +813,7 @@ def renderizar(p: dict, paginas_por_ruta: dict) -> str:
                             "terminosVetados": SITIO["terminos_vetados"],
                             "demandasUrl": SITIO["demandas_url"], "demandas": SITIO["demandas"],
                             "mapa": {"teselas": SITIO["mapa_teselas"], "atribucion": SITIO["mapa_atribucion"]},
-                            "whatsapp": SITIO["whatsapp"], "prototipo": SITIO["prototipo"],
+                            "whatsapp": SITIO["whatsapp"], "email": SITIO["email"], "prototipo": SITIO["prototipo"],
                             "ga4": SITIO["ga4"], "clarity": SITIO["clarity"], "herramienta": (p.get("js", "").split() or [""])[-1],
                             "seccion": seccion(p)},
                            ensure_ascii=False)
@@ -825,10 +837,10 @@ def renderizar(p: dict, paginas_por_ruta: dict) -> str:
 <meta property="og:title" content="{e(p["titulo"])}">
 <meta property="og:description" content="{e(p["descripcion"])}">
 <meta property="og:url" content="{e(url)}">
-<meta property="og:image" content="{e(url_absoluta("/og-euporia.png"))}">
+<meta property="og:image" content="{e(url_absoluta(p.get("imagen") or "/og-euporia.png"))}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Euporia: acompañamiento a familias en Valencia y propiedades off-market en España">
+<meta property="og:image:alt" content="{e(p.get("imagen_alt") or "Euporia: acompañamiento a familias en Valencia y propiedades off-market en España")}">
 <meta name="twitter:card" content="summary_large_image">
 {FUENTES}
 <link rel="stylesheet" href="/assets/estilos.css?v={version("estilos.css")}">
@@ -873,6 +885,8 @@ def main() -> None:
     shutil.copytree(ESTATICOS / "fuentes", SALIDA / "assets" / "fuentes")
     shutil.copy(ESTATICOS / "favicon.svg", SALIDA / "favicon.svg")
     shutil.copy(ESTATICOS / "og-euporia.png", SALIDA / "og-euporia.png")
+    if (ESTATICOS / "imagenes").is_dir():
+        shutil.copytree(ESTATICOS / "imagenes", SALIDA / "imagenes")
     (SALIDA / ".nojekyll").write_text("")
 
     for p in paginas:
