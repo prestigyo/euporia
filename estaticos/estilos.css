@@ -847,6 +847,8 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-svg .cq-tm { font-size: .85em; fill: var(--fg-soft); }
 .cq-svg .cq-esc line { stroke: var(--fg); stroke-width: .05; }
 /* Ejemplo mientras no hay medidas: en el resultado o, en el móvil, encima del formulario */
+.cq-resumen { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.cq-resumen li { padding: .25rem .65rem; font-size: .85rem; line-height: 1.35; background: var(--bg-2); border: 1px solid var(--line); border-radius: 999px; }
 .cq-muestra { margin: 1rem 0 0; }
 .cq-muestra figcaption { margin-bottom: .8rem; font-weight: 500; line-height: 1.35; color: var(--fg); }
 .cq-muestra figcaption small { display: block; font-weight: 400; font-size: .82rem; color: var(--fg-soft); }
@@ -965,9 +967,15 @@ html.cq-quieta, html.cq-quieta body { overflow: hidden; }
 /* Ventana con la imagen del croquis */
 .cq-imagen { padding: 1.2rem; background: var(--bg); color: var(--fg); }
 .cq-imagen h2 { margin-bottom: .8rem; font-size: 1.6rem; }
-.cq-imagen img { width: 100%; max-height: 44vh; object-fit: contain; background: var(--bg-2); border: 1px solid var(--line); }
+.cq-imagen img { width: 100%; max-height: min(44vh, calc(100svh - 460px)); object-fit: contain; background: var(--bg-2); border: 1px solid var(--line); }
 .cq-imagen p { margin: .9rem 0; font-size: .92rem; line-height: 1.45; color: var(--fg-soft); }
 .cq-imagen .btn-row { gap: .6rem; }
+.cq-mas { display: flex; flex-wrap: wrap; gap: 0 1.2rem; margin: .7rem 0 0; padding: .3rem 0 0; list-style: none; border-top: 1px solid var(--line); }
+.cq-mas .cq-enlace { font-size: .88rem; }
+@media (max-width: 480px) { .cq-imagen [data-como] { margin: .6rem 0; font-size: .86rem; line-height: 1.4; } .cq-imagen .btn-row .btn { padding-top: .55rem; padding-bottom: .55rem; } }
+.cq-mas .cq-enlace { color: var(--accent); text-align: left; }
+.cq-plano-escala { margin: 1rem 0 0; font-size: .92rem; }
+.cq-plano-escala[hidden] { display: none; }
 .cq-imagen [data-como]:empty { display: none; }
 .cq-imagen .campo input { width: 100%; box-sizing: border-box; text-overflow: ellipsis; }
 .cq-imagen .campo + .btn-row, .cq-imagen .campo + p:empty + .btn-row { margin-top: 1rem; }

@@ -20,6 +20,8 @@
    NO es un plano: las posiciones son aproximadas y no dibuja el grosor real de los muros
    (el tabique es solo la separación que se deja al encajar). Para eso está
    el paso «Pedir un plano a escala».
+   Para enviar hay un solo botón, «Enviar el croquis»: crea la imagen (con la marca, la web y el correo de Euporia) y,
+   dentro de esa ventana, están también el texto por WhatsApp y el enlace para otro dispositivo.
    Las medidas y las posiciones se guardan solo en el navegador (localStorage,
    clave euporia_croquis) y no se envían. Los botones de WhatsApp abren el texto
    escrito y la persona decide si lo manda. La imagen del croquis (PNG) también se
@@ -1296,11 +1298,13 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => pintarEditor()); // los rótulos se miden con la letra ya cargada
 
   const titular = (sinNombre) => { const t = String(estado.titulo || "").trim(); return t ? "Croquis: " + t : sinNombre; };
-  const texto = (c) => [`*${titular("Croquis de mi casa")}*`, "Hecho con la herramienta de Euporia",
+  const PAGINA = location.origin + location.pathname, CORREO = SITE.email || "";
+  const texto = (c) => [`*${titular("Croquis de mi casa")}*`,
     c.est.map((e) => `- ${e.nombre}: ${cuenta(e)}`).join("\n"),
     (c.exterior ? `Interior: ${m2(c.interior)}\nExterior: ${m2(c.exterior)}\n` : "") + `*Total medido: ${m2(c.total)}*`,
     colocado() ? fraseTotales(piezas) : "",
-    "Es un croquis de medidas, no un plano."].filter(Boolean).join("\n\n");
+    "Es un croquis de medidas, no un plano.",
+    `Haz el tuyo gratis, sin registrarte, en Euporia: ${PAGINA}`].filter(Boolean).join("\n\n");
 
   function hoja(c) {
     const fecha = new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
@@ -1309,7 +1313,7 @@
       ${colocado() && fraseTotales(piezas) ? `<p class="cq-totales">${fraseTotales(piezas)}</p>` : ""}
       ${tabla(c)}
       <p class="cq-h-nota">${colocado() ? AVISO_COLOCADO : AVISO}</p>
-      <p class="cq-h-nota">Hecho con la herramienta de croquis de Euporia: ${esc(location.origin + location.pathname)}</p>`;
+      <p class="cq-h-nota">Hecho gratis con el croquis de Euporia: ${esc(PAGINA)}${CORREO ? ` · ${esc(CORREO)}` : ""}</p>`;
   }
 
   /* ---------- Imagen del croquis (PNG) ----------
@@ -1357,6 +1361,10 @@
     // Se recorre dos veces: la primera solo para saber cuánto mide de alto
     const componer = () => {
       const linea = (t, px, y, o) => { ctx.font = `${o.peso || 400} ${px}px ${o.letra || color.sans}`; ctx.fillStyle = o.color || color.suave; ctx.textAlign = "left"; ctx.fillText(t, o.x || M, y, W - M - (o.x || M)); };
+      ctx.font = `500 22px ${serif}`; ctx.fillStyle = color.acento; ctx.textAlign = "left"; ctx.fillText("Euporia", M, 36);
+      ctx.font = `400 15px ${color.sans}`; ctx.fillStyle = color.suave; ctx.textAlign = "right"; ctx.fillText(new URL(PAGINA).host, W - M, 36);
+      ctx.fillStyle = color.acento; ctx.fillRect(M, 50, W - M * 2, 2);
+      ctx.save(); ctx.translate(0, 42);
       linea(titular("Croquis de mi casa"), 34, 50, { peso: 500, letra: serif, color: color.tinta });
       linea(`${c.est.length} ${c.est.length === 1 ? "estancia" : "estancias"} · ${m2(c.total)} medidos${c.exterior ? ` (${m2(c.exterior)} de exterior)` : ""}`, 17, 78, {});
       const d = pintarSvg(ctx, marca, M, 104, color);
@@ -1372,8 +1380,12 @@
       const total = colocado() && fraseTotales(piezas);
       if (total) { linea(total, 15, y, { color: color.tinta }); y += 30; }
       linea(colocado() ? "Distribución aproximada. Es un croquis de medidas, no un plano." : "Estancias a la misma escala, no en su sitio. Es un croquis de medidas, no un plano.", 14, y, {});
-      linea("Hecho con la herramienta de croquis de euporia.es", 14, y + 21, {});
-      return y + 42;
+      ctx.restore();
+      y += 42;
+      ctx.fillStyle = color.acento; ctx.fillRect(M, y + 10, W - M * 2, 1);
+      linea(`Haz el tuyo gratis y sin registrarte en ${new URL(PAGINA).host}`, 15, y + 36, { peso: 500, color: color.tinta });
+      if (CORREO) linea(CORREO, 14, y + 58, {});
+      return y + (CORREO ? 80 : 58);
     };
     lienzo.width = lienzo.height = 1;
     const H = Math.ceil(componer()), f = Math.min(2, Math.sqrt(14e6 / (W * H)));   // algunos móviles no admiten lienzos mayores
@@ -1388,8 +1400,10 @@
   const ventana = document.createElement("dialog");
   ventana.className = "cq-imagen";
   ventana.setAttribute("aria-labelledby", "cq-imagen-t");
-  ventana.innerHTML = `<h2 id="cq-imagen-t">Imagen de tu croquis</h2><img alt="Croquis de tu casa, con el dibujo y las medidas de cada estancia">
-    <p data-como></p><div class="btn-row"><button class="btn" type="button" data-enviar>Compartir</button><a class="btn" data-bajar download="croquis-de-mi-casa.png">Guardar imagen</a><button class="btn ghost" type="button" data-cerrar>Cerrar</button></div>`;
+  ventana.innerHTML = `<h2 id="cq-imagen-t">Enviar el croquis</h2><img alt="Croquis de tu casa, con el dibujo y las medidas de cada estancia">
+    <p data-como></p><div class="btn-row"><button class="btn" type="button" data-enviar>Compartir</button><a class="btn" data-bajar download="croquis-de-mi-casa.png">Guardar imagen</a><button class="btn ghost" type="button" data-cerrar>Cerrar</button></div>
+    <ul class="cq-mas"><li><button class="link cq-enlace" type="button" data-compartir>Enviar solo las medidas por WhatsApp</button></li>
+    <li><button class="link cq-enlace" type="button" data-enlace>Abrirlo en otro dispositivo</button></li></ul>`;
   document.body.appendChild(ventana);
   const enV = (q) => ventana.querySelector(q);
   let archivo = null, creando = false;
@@ -1400,23 +1414,25 @@
       archivo = new File([await crearImagen(ultimo)], "croquis-de-mi-casa.png", { type: "image/png" });
       const url = URL.createObjectURL(archivo);
       let puede = false;
-      try { puede = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [archivo] })); } catch (e) { /* no deja compartir archivos */ }
+      try { puede = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [archivo], text: texto(ultimo) })); } catch (e) { /* no deja compartir archivos */ }
       enV("img").src = url;
       enV("[data-bajar]").href = url;
       enV("[data-bajar]").classList.toggle("ghost", puede);
       enV("[data-enviar]").hidden = !puede;
-      enV("[data-como]").textContent = (puede ? "Pulsa «Compartir» y elige WhatsApp o la aplicación que quieras." : "Guarda la imagen y adjúntala en WhatsApp o en un correo.")
-        + " Se ha creado en tu dispositivo: no se envía a ningún sitio si no lo haces tú.";
+      enV("[data-como]").textContent = (puede ? "Pulsa «Compartir» y elige WhatsApp o la aplicación que quieras: va la imagen con las medidas." : "Guarda la imagen y adjúntala en WhatsApp o en un correo.")
+        + " Se crea en tu dispositivo y no se envía si no lo haces tú.";
       ventana.showModal();
     } catch (e) {
-      window.alert("No se ha podido crear la imagen en este navegador. Puedes usar «Imprimir o guardar en PDF».");
+      window.alert("No se ha podido crear la imagen en este navegador. Puedes usar «Guardar en PDF o imprimir».");
     } finally { creando = false; }
   }
   ventana.addEventListener("close", () => { URL.revokeObjectURL(enV("img").src); enV("img").removeAttribute("src"); archivo = null; });
   ventana.addEventListener("click", (ev) => {
     if (ev.target === ventana || ev.target.closest("[data-cerrar]")) ventana.close();
+    else if (ev.target.closest("[data-compartir]")) { ventana.close(); window.open("https://wa.me/?text=" + encodeURIComponent(texto(ultimo)), "_blank", "noopener"); }
+    else if (ev.target.closest("[data-enlace]")) { ventana.close(); verEnlace(); }
     else if (ev.target.closest("[data-enviar]") && archivo) {
-      navigator.share({ files: [archivo] }).catch((e) => {
+      navigator.share({ files: [archivo], text: texto(ultimo) }).catch((e) => {
         if (e && e.name !== "AbortError") enV("[data-como]").textContent = "No se ha podido abrir el menú de compartir. Guarda la imagen y adjúntala en WhatsApp.";
       });
     }
@@ -1527,15 +1543,13 @@
   const acciones = document.getElementById("cq-acciones");
   if (acciones) {
     const eu = acciones.querySelector("[data-euporia]");
-    if (eu) eu.hidden = !SITE.whatsapp;
+    if (eu) eu.closest("[data-plano-escala]").hidden = !SITE.whatsapp;
     acciones.addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (!b || !ultimo) return;
       const t = texto(ultimo);
       if (b.hasAttribute("data-imprimir")) { preparar(); window.print(); }
       if (b.hasAttribute("data-imagen")) verImagen();
-      if (b.hasAttribute("data-enlace")) verEnlace();
-      if (b.hasAttribute("data-compartir")) window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener");
       if (b.hasAttribute("data-euporia") && SITE.whatsapp) {
         window.open(`https://wa.me/${SITE.whatsapp}?text=` + encodeURIComponent("Hola, he hecho el croquis de mi casa con la herramienta de Euporia y necesito un plano a escala:\n\n" + t), "_blank", "noopener");
       }
