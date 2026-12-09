@@ -452,7 +452,7 @@ def form_documento(seleccion: str = "") -> str:
     opciones = "".join(f'<option value="{k}"{" selected" if k == seleccion else ""}>{e(t)}</option>' for k, t in DOCUMENTOS)
     return f'''<form class="form-card" data-form="documento" novalidate>
   <h2>Si te cuesta, lo conseguimos por ti</h2>
-  <p>Déjanos tus datos y la vivienda. Antes de hacer nada te decimos qué necesitamos de ti y, si tiene algún coste, cuánto es y quién lo cobra.</p>
+  <p>Déjanos tus datos y la vivienda. Antes de hacer nada te decimos qué necesitamos de ti y, si tiene algún coste, cuánto es y quién te lo factura: nosotros o el técnico.</p>
   <div class="form-grid">
     <label class="campo"><span>Nombre</span><input type="text" name="nombre" autocomplete="given-name" required></label>
     <label class="campo"><span>Teléfono o email</span><input type="text" name="contacto" autocomplete="tel" required></label>
