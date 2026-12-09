@@ -62,7 +62,7 @@ solo van al mensaje de WhatsApp y no se guardan. Es complementario de la calcula
 
 - **«Valencia», en castellano y sin acento** (nunca «València»), también en la portada: lo decidió Ramón.
 - **Sin urgencia artificial** (cuentas atrás, «últimas plazas», colores de alarma) y **sin promesas** («garantizado», «sin riesgo», «100 %», «te salvamos»).
-- **No prometer que algo es gratis** («gratis», «sin coste») salvo que Ramón lo decida expresamente.
+- **No prometer que algo es gratis** («gratis», «sin coste») salvo que Ramón lo decida expresamente. Decidido: el croquis de la vivienda se presenta como gratis y sin registro (9-12-2026).
 - **Nada inventado:** ni casos, ni cifras, ni testimonios, ni teléfonos o direcciones de organismos. **Nunca precios por zona ni €/m² inventados.**
 - Datos que caducan (euríbor, requisitos legales y fiscales, plazos): con fecha y fuente oficial. Si no hay un valor verificado, pregunta.
 - **No es asesoramiento jurídico, fiscal ni financiero:** ante ejecución, herencia, fiscalidad o segunda oportunidad, remitir a abogado o asesor.

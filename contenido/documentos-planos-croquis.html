@@ -1,12 +1,16 @@
 ---
 ruta: /documentos/planos-de-la-vivienda/croquis/
 titulo: Croquis de tu casa: mide y dibuja por estancias
-descripcion: Haz el croquis de tu vivienda: escribe las medidas de cada estancia, colócalas en su sitio y obtén el dibujo a escala y los metros. Sin dejar tus datos.
+descripcion: Haz gratis el croquis de tu casa: mide cada estancia, también en L, colócalas con puertas y ventanas y llévate el dibujo con sus metros. Sin registro.
+funciones: Estancias rectangulares y en forma de L, con una casilla por pared · Puertas y ventanas en cada pared · Mover, girar y encajar las estancias para ver la distribución · Superficie de cada estancia, interior, exterior y total · Medidas totales de la casa de punta a punta · Imagen para WhatsApp, PDF e impresión · Varios croquis guardados en el dispositivo · Enlace para seguir en otro dispositivo · Sin registro: los datos no salen del dispositivo
+gratuita: si
+imagen: /imagenes/croquis-ejemplo.png
+imagen_alt: Ejemplo de croquis de una vivienda hecho con la herramienta de Euporia: salón en L, cocina, pasillo, dos dormitorios, baño y terraza, con puertas, ventanas y medidas
 tono: claro
 padre: /documentos/planos-de-la-vivienda/
 miga: Croquis por estancias
 aplicacion: si
-actualizado: 2026-12-08
+actualizado: 2026-12-09
 js: croquis
 ---
 <!--
@@ -16,8 +20,17 @@ js: croquis
 <div class="wrap">
   <div class="page-head guia-head">
     <h1 style="max-width:22ch">Haz el croquis de tu casa</h1>
-    <p class="lead">Si no encuentras los planos de tu vivienda, empieza por aquí: mide cada estancia, escribe su largo y su ancho, y te llevas un croquis con el dibujo de cada una a la misma escala, sus metros y la suma. Después puedes moverlas y girarlas hasta dejarlas en su sitio, con sus puertas y ventanas, para ver la distribución aproximada.</p>
-    <p class="lead">No hace falta dejar tus datos.</p>
+    <p class="lead">Si no encuentras los planos de tu vivienda, empieza por aquí: mide cada estancia y te llevas su dibujo a escala, sus metros y la suma. Después puedes moverlas, girarlas y ponerles puertas y ventanas para ver la distribución.</p>
+    <p class="lead">Es gratis y no hace falta registrarse: las medidas se quedan en tu dispositivo.</p>
+    <ul class="cq-resumen" aria-label="Qué puedes hacer">
+      <li>Estancias rectangulares y en forma de L</li>
+      <li>Puertas y ventanas</li>
+      <li>Mover y girar las estancias</li>
+      <li>Metros de cada estancia y en total</li>
+      <li>Medidas de la casa de punta a punta</li>
+      <li>Imagen para WhatsApp y PDF</li>
+      <li>Varios croquis y en varios dispositivos</li>
+    </ul>
 
     <details class="mas-info" id="como-se-usa">
       <summary>Cómo se usa y para qué sirve</summary>
@@ -56,13 +69,11 @@ js: croquis
     <div class="calc-salida">
       <div id="cq-resultado" class="calc-resultado" tabindex="-1"></div>
       <div id="cq-acciones" class="calc-acciones" hidden>
-        <button class="btn ghost" type="button" data-imprimir>Imprimir o guardar en PDF</button>
-        <button class="btn" type="button" data-imagen>Enviar el dibujo</button>
-        <button class="btn ghost" type="button" data-compartir>Enviar las medidas por WhatsApp</button>
-        <button class="btn ghost" type="button" data-enlace>Abrir en otro dispositivo</button>
-        <button class="btn ghost" type="button" data-euporia>Pedir un plano a escala</button>
+        <button class="btn" type="button" data-imagen>Enviar el croquis</button>
+        <button class="btn ghost" type="button" data-imprimir>Guardar en PDF o imprimir</button>
+        <p class="cq-plano-escala" data-plano-escala>¿Necesitas un plano a escala, con la distribución real? <button class="link cq-enlace" type="button" data-euporia>Pídenoslo por WhatsApp</button></p>
       </div>
-      <p class="note cq-nota">«Enviar el dibujo» crea una imagen del croquis para que la compartas. «Abrir en otro dispositivo» crea un enlace con el croquis dentro. Los otros botones de WhatsApp abren la conversación con las medidas ya escritas. Tú eliges a quién y decides si lo envías.</p>
+      <p class="note cq-nota">«Enviar el croquis» crea una imagen con el dibujo y las medidas. Desde ahí también puedes enviar solo las medidas por WhatsApp o abrir el croquis en otro dispositivo. Todo se crea en tu dispositivo: tú eliges a quién y decides si lo envías.</p>
     </div>
   </section>
 
@@ -71,6 +82,7 @@ js: croquis
 
     <h2 class="section-title" id="faq-titulo">Preguntas frecuentes</h2>
     <div class="faq">
+      <details><summary>¿Es gratis? ¿Tengo que registrarme?</summary><div class="inner"><p>Es gratis y no hace falta registrarse ni dejar el correo o el teléfono. Las medidas se guardan solo en tu dispositivo. Puedes hacer todos los croquis que quieras, enviarlos y guardarlos en PDF.</p></div></details>
       <details><summary>¿Es un plano de mi vivienda?</summary><div class="inner"><p>No. Es un croquis de medidas: dibuja cada estancia a la misma escala, con su largo, su ancho y sus metros, y te deja colocarlas, con sus puertas y ventanas, para ver la distribución aproximada. No dibuja el grosor real de los muros y no sirve para trámites que pidan un plano firmado por un técnico. Si necesitas un plano a escala con la distribución real, podemos medir la vivienda y dibujarlo.</p></div></details>
       <details><summary>¿Por qué la suma no coincide con los metros de la escritura o del Catastro?</summary><div class="inner"><p>Porque aquí sumas lo que mides dentro de cada estancia, de pared a pared. Los metros construidos de la escritura o del Catastro incluyen además los muros y los tabiques y, a veces, una parte de las zonas comunes del edificio. Por eso suelen ser más.</p></div></details>
       <details><summary>¿Cómo mido una estancia que no es rectangular?</summary><div class="inner"><p>Si tiene forma de L, marca «Tiene forma de L» y elige el dibujo que se le parece. Cada lado lleva una letra, de la A a la F, y tiene su casilla. No hace falta rellenar las seis: con dos de los lados A, C y E, y dos de los lados B, D y F, la herramienta calcula los que faltan. Si mides todos, te avisa cuando no cuadran. Si la forma es otra, divídela en rectángulos y añade cada uno como una estancia.</p></div></details>
@@ -78,11 +90,11 @@ js: croquis
       <details><summary>¿Cómo giro una estancia?</summary><div class="inner"><p>Elige «Mover y girar» y toca la estancia: en una esquina aparece un botón redondo con una flecha. Cada vez que lo pulsas, da un cuarto de vuelta, con sus puertas y ventanas. También puedes usar el botón «Girar» de encima del dibujo o, con teclado, la tecla R. Si una estancia en L te queda como en un espejo, no se arregla girándola: elige otra de las cuatro formas donde escribes sus medidas.</p></div></details>
       <details><summary>¿Cómo pongo las puertas y las ventanas?</summary><div class="inner"><p>En «Mover y girar», toca una estancia y pulsa «+ Puerta» o «+ Ventana». Arrástrala por las paredes hasta su sitio y escribe su ancho: el que aparece al principio es solo un punto de partida. En las puertas, el botón «Apertura» cambia el lado y el sentido en que abren. Una puerta entre dos estancias se pone una sola vez, en cualquiera de las dos.</p></div></details>
       <details><summary>¿Cómo sé cuánto mide la casa de punta a punta?</summary><div class="inner"><p>En «Mover y girar», junta todas las estancias interiores: encima del dibujo y a su izquierda aparecen las dos medidas totales. Cuentan lo que has medido y la separación entre estancias. No incluyen los muros de fuera, que no se miden desde dentro, ni las terrazas, balcones o patios. Por eso, medida desde la calle, la casa es algo mayor. Son aproximadas: dependen de cómo hayas colocado las estancias.</p></div></details>
-      <details><summary>¿Cómo envío el dibujo por WhatsApp?</summary><div class="inner"><p>Pulsa «Enviar el dibujo»: se crea una imagen con el croquis y las medidas de cada estancia. En el móvil, pulsa «Compartir» y elige WhatsApp. Si tu navegador no permite compartir imágenes, pulsa «Guardar imagen» y adjúntala tú en la conversación. Si has colocado las estancias, sale la distribución con sus puertas y ventanas.</p></div></details>
+      <details><summary>¿Cómo envío el croquis por WhatsApp?</summary><div class="inner"><p>Pulsa «Enviar el croquis»: se crea una imagen con el dibujo y las medidas de cada estancia. En el móvil, pulsa «Compartir» y elige WhatsApp: va la imagen con las medidas escritas. Si tu navegador no permite compartir imágenes, pulsa «Guardar imagen» y adjúntala tú. En esa misma ventana puedes enviar solo las medidas, como texto. Si has colocado las estancias, sale la distribución con sus puertas y ventanas.</p></div></details>
       <details><summary>¿Por qué no me encajan las estancias al colocarlas?</summary><div class="inner"><p>Suele ser por los tabiques, que también ocupan sitio, por un armario empotrado que no has medido, por paredes que no son del todo rectas o por una medida equivocada. Si dos estancias se pisan, la herramienta te dice cuáles y cuánto. Prueba a cambiar la separación entre estancias y, si una no encaja, vuelve a medirla.</p></div></details>
       <details><summary>¿Puedo escribir las medidas en centímetros?</summary><div class="inner"><p>Sí. Si escribes un número mayor de 30, se entiende que son centímetros: 345 se convierte en 3,45 metros.</p></div></details>
-      <details><summary>¿Puedo guardar varios croquis?</summary><div class="inner"><p>Sí. Pulsa «Guardar y empezar otro croquis», debajo de las estancias: el que tenías se queda en «Otros croquis guardados», al principio del formulario, y puedes volver a abrirlo cuando quieras. Ponles un nombre para distinguirlos. Están solo en el navegador donde los has hecho y se pierden si borras sus datos. Para llevarte uno a otro sitio o tener una copia, crea su enlace con «Abrir en otro dispositivo».</p></div></details>
-      <details><summary>¿Puedo empezar en el móvil y seguir en el ordenador?</summary><div class="inner"><p>Sí, sin crear una cuenta. Pulsa «Abrir en otro dispositivo», envíate el enlace por WhatsApp o por correo y ábrelo en el ordenador. El croquis va dentro del propio enlace, con su distribución, sus puertas y sus ventanas. Es una copia: lo que cambies en un dispositivo no cambia en el otro. Si quieres llevarte los cambios, crea otro enlace.</p></div></details>
+      <details><summary>¿Puedo guardar varios croquis?</summary><div class="inner"><p>Sí. Pulsa «Guardar y empezar otro croquis», debajo de las estancias: el que tenías se queda en «Otros croquis guardados», al principio del formulario, y puedes volver a abrirlo cuando quieras. Ponles un nombre para distinguirlos. Están solo en el navegador donde los has hecho y se pierden si borras sus datos. Para llevarte uno a otro sitio o tener una copia, crea su enlace: está en «Enviar el croquis».</p></div></details>
+      <details><summary>¿Puedo empezar en el móvil y seguir en el ordenador?</summary><div class="inner"><p>Sí, sin crear una cuenta. Pulsa «Enviar el croquis» y después «Abrirlo en otro dispositivo». Envíate el enlace por WhatsApp o por correo y ábrelo en el ordenador. El croquis va dentro del propio enlace, con su distribución, sus puertas y sus ventanas. Es una copia: lo que cambies en un dispositivo no cambia en el otro. Si quieres llevarte los cambios, crea otro enlace.</p></div></details>
       <details><summary>¿Se guardan o se envían mis medidas?</summary><div class="inner"><p>Se guardan solo en tu dispositivo, dentro del navegador, para que puedas seguir otro día, igual que la posición de las estancias, las puertas y las ventanas. No se envían a Euporia ni a nadie. Si pulsas un botón de WhatsApp, se abre la conversación con las medidas escritas, y la imagen del croquis y el enlace para abrirlo en otro dispositivo se crean en el tuyo: eres tú quien decide a quién y si los envías. El enlace lleva las medidas dentro, así que quien lo tenga puede verlas.</p></div></details>
     </div><!-- /faq -->
   </section>
