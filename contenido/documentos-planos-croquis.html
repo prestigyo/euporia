@@ -2,7 +2,7 @@
 ruta: /documentos/planos-de-la-vivienda/croquis/
 titulo: Croquis de tu casa: mide y dibuja por estancias
 descripcion: Haz gratis el croquis de tu casa: mide cada estancia, también en L, colócalas con puertas y ventanas y llévate el dibujo con sus metros. Sin registro.
-funciones: Estancias rectangulares y en forma de L, con una casilla por pared · Puertas y ventanas en cada pared · Mover, girar y encajar las estancias para ver la distribución · Superficie de cada estancia, interior, exterior y total · Medidas totales de la casa de punta a punta · Imagen para WhatsApp, PDF e impresión · Varios croquis guardados en el dispositivo · Enlace para seguir en otro dispositivo · Sin registro: los datos no salen del dispositivo
+funciones: Estancias rectangulares y en forma de L, con una casilla por pared · Puertas y ventanas en cada pared · Mover, girar y encajar las estancias para ver la distribución · Unir estancias que forman un mismo espacio, sin contar dos veces los metros comunes · Superficie de cada estancia, interior, exterior y total · Medidas totales de la casa de punta a punta · Imagen para WhatsApp, PDF e impresión · Varios croquis guardados en el dispositivo · Enlace para seguir en otro dispositivo · Sin registro: los datos no salen del dispositivo
 gratuita: si
 imagen: /imagenes/croquis-ejemplo.png
 imagen_alt: Ejemplo de croquis de una vivienda hecho con la herramienta de Euporia: salón en L, cocina, pasillo, dos dormitorios, baño y terraza, con puertas, ventanas y medidas
@@ -10,7 +10,7 @@ tono: claro
 padre: /documentos/planos-de-la-vivienda/
 miga: Croquis por estancias
 aplicacion: si
-actualizado: 2026-12-09
+actualizado: 2026-12-11
 js: croquis
 ---
 <!--
@@ -25,7 +25,7 @@ js: croquis
     <ul class="cq-resumen" aria-label="Qué puedes hacer">
       <li>Estancias rectangulares y en forma de L</li>
       <li>Puertas y ventanas</li>
-      <li>Mover y girar las estancias</li>
+      <li>Mover, girar y unir las estancias</li>
       <li>Metros de cada estancia y en total</li>
       <li>Medidas de la casa de punta a punta</li>
       <li>Imagen para WhatsApp y PDF</li>
@@ -91,7 +91,8 @@ js: croquis
       <details><summary>¿Cómo pongo las puertas y las ventanas?</summary><div class="inner"><p>En «Mover y girar», toca una estancia y pulsa «+ Puerta» o «+ Ventana». Arrástrala por las paredes hasta su sitio y escribe su ancho: el que aparece al principio es solo un punto de partida. En las puertas, el botón «Apertura» cambia el lado y el sentido en que abren. Una puerta entre dos estancias se pone una sola vez, en cualquiera de las dos.</p></div></details>
       <details><summary>¿Cómo sé cuánto mide la casa de punta a punta?</summary><div class="inner"><p>En «Mover y girar», junta todas las estancias interiores: encima del dibujo y a su izquierda aparecen las dos medidas totales. Cuentan lo que has medido y la separación entre estancias. No incluyen los muros de fuera, que no se miden desde dentro, ni las terrazas, balcones o patios. Por eso, medida desde la calle, la casa es algo mayor. Son aproximadas: dependen de cómo hayas colocado las estancias.</p></div></details>
       <details><summary>¿Cómo envío el croquis por WhatsApp?</summary><div class="inner"><p>Pulsa «Enviar el croquis»: se crea una imagen con el dibujo y las medidas de cada estancia. En el móvil, pulsa «Compartir» y elige WhatsApp: va la imagen con las medidas escritas. Si tu navegador no permite compartir imágenes, pulsa «Guardar imagen» y adjúntala tú. En esa misma ventana puedes enviar solo las medidas, como texto. Si has colocado las estancias, sale la distribución con sus puertas y ventanas.</p></div></details>
-      <details><summary>¿Por qué no me encajan las estancias al colocarlas?</summary><div class="inner"><p>Suele ser por los tabiques, que también ocupan sitio, por un armario empotrado que no has medido, por paredes que no son del todo rectas o por una medida equivocada. Si dos estancias se pisan, la herramienta te dice cuáles y cuánto. Prueba a cambiar la separación entre estancias y, si una no encaja, vuelve a medirla.</p></div></details>
+      <details><summary>¿Cómo uno dos estancias que son un mismo espacio?</summary><div class="inner"><p>Sirve para un pasillo que se abre al recibidor, una cocina abierta al salón o una estancia con una forma más complicada que una L. Escribe cada parte con sus medidas, colócalas en «Mover y girar», toca una, pulsa «Unir» y elige la otra. Se dibujan sin pared entre ellas, se mueven y giran juntas y, si se pisan, los metros que comparten se cuentan una sola vez. Con «Separar» vuelven a ser independientes.</p></div></details>
+      <details><summary>¿Por qué no me encajan las estancias al colocarlas?</summary><div class="inner"><p>Suele ser por los tabiques, que también ocupan sitio, por un armario empotrado que no has medido, por paredes que no son del todo rectas o por una medida equivocada. Si dos estancias se pisan, la herramienta te dice cuáles y cuánto; si en realidad son un mismo espacio, puedes unirlas. Prueba a cambiar la separación entre estancias y, si una no encaja, vuelve a medirla.</p></div></details>
       <details><summary>¿Puedo escribir las medidas en centímetros?</summary><div class="inner"><p>Sí. Si escribes un número mayor de 30, se entiende que son centímetros: 345 se convierte en 3,45 metros.</p></div></details>
       <details><summary>¿Puedo guardar varios croquis?</summary><div class="inner"><p>Sí. Pulsa «Guardar y empezar otro croquis», debajo de las estancias: el que tenías se queda en «Otros croquis guardados», al principio del formulario, y puedes volver a abrirlo cuando quieras. Ponles un nombre para distinguirlos. Están solo en el navegador donde los has hecho y se pierden si borras sus datos. Para llevarte uno a otro sitio o tener una copia, crea su enlace: está en «Enviar el croquis».</p></div></details>
       <details><summary>¿Puedo empezar en el móvil y seguir en el ordenador?</summary><div class="inner"><p>Sí, sin crear una cuenta. Pulsa «Enviar el croquis» y después «Abrirlo en otro dispositivo». Envíate el enlace por WhatsApp o por correo y ábrelo en el ordenador. El croquis va dentro del propio enlace, con su distribución, sus puertas y sus ventanas. Es una copia: lo que cambies en un dispositivo no cambia en el otro. Si quieres llevarte los cambios, crea otro enlace.</p></div></details>
