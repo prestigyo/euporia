@@ -805,6 +805,11 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-fila { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 44px; gap: .6rem; align-items: end; margin: 0 0 .9rem; padding-bottom: .9rem; border-bottom: 1px dashed var(--line); }
 @media (max-width: 480px) { .cq-fila { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; } .cq-fila .cq-nombre { grid-column: 1 / -1; } }
 .cq-fila input { width: 100%; box-sizing: border-box; }
+/* El número de cada casilla es el mismo que sale en el dibujo cuando no cabe el nombre */
+[data-filas] { counter-reset: cq-estancia; }
+.cq-fila { counter-increment: cq-estancia; }
+.cq-num { display: flex; align-items: center; gap: .5rem; }
+.cq-num::before { content: counter(cq-estancia); display: inline-block; box-sizing: border-box; min-width: 1.6em; padding: 0 .35em; font-size: .9em; font-weight: 500; line-height: 1.6em; text-align: center; color: var(--on-accent); background: var(--accent); border-radius: 999px; }
 /* Forma de L: la casilla ocupa toda la fila y, al marcarla, se abre el trozo que falta */
 .cq-fila .cq-ele { grid-column: 1 / -1; justify-self: start; display: flex; align-items: center; gap: .55rem; min-height: 44px; margin: -.3rem 0 -.6rem; font-size: .92rem; color: var(--fg-soft); cursor: pointer; }
 .cq-fila .cq-ele input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
@@ -901,7 +906,9 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-editor .cq-barra .btn { padding: .4rem .55rem; font-size: .86rem; white-space: nowrap; }
 .cq-barra label { display: flex; align-items: center; gap: .35rem; font-size: .88rem; }
 .cq-barra input { width: 4rem; height: 44px; padding: 0 .5rem; font: 400 16px var(--sans); color: var(--fg); background: var(--field); border: 1px solid var(--line); border-radius: 3px; }
-@media (max-width: 600px) { .cq-barra { flex-direction: column; align-items: flex-start; justify-content: center; height: 84px; } }
+.cq-barra select { min-width: 0; max-width: 11rem; height: 44px; padding: 0 .4rem; font: 400 16px var(--sans); color: var(--fg); background: var(--field); border: 1px solid var(--line); border-radius: 3px; }
+@media (max-width: 1100px) { .cq-barra { flex-direction: column; align-items: flex-start; justify-content: center; height: 84px; } }
+@media (max-width: 480px) { .cq-barra { height: 130px; } .cq-barra > div { flex-wrap: wrap; max-width: 100%; } .cq-barra select { max-width: 8.5rem; } }
 @media (max-width: 400px) { .cq-barra > div { gap: .3rem; } .cq-editor .cq-barra .btn { padding: .4rem .4rem; font-size: .82rem; } .cq-barra .btn .cq-icono { margin-right: .2rem; } }
 @media (max-width: 350px) { .cq-barra .btn .cq-icono { display: none; } .cq-editor .cq-barra .btn { padding: .4rem .25rem; } }
 .cq-editor .btn { min-height: 44px; min-width: 44px; padding: .4rem .9rem; font-size: .9rem; }
@@ -929,6 +936,7 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-hueco.sel .cq-arco { stroke: var(--accent); }
 .cq-hueco.sel .cq-agarre { fill: color-mix(in srgb, var(--accent) 16%, transparent); }
 .cq-hueco:focus-visible .cq-agarre { stroke: var(--accent); stroke-width: 1.5px; }
+.cq-pieza.unida .cq-p { fill: transparent; stroke: transparent; }
 .cq-pieza.sel .cq-p { stroke: var(--accent); stroke-width: 3px; }
 .cq-pieza:focus-visible .cq-p { stroke: var(--accent); stroke-width: 4px; }
 .cq-pieza.mueve .cq-p { fill: color-mix(in srgb, var(--accent) 22%, transparent); }
@@ -948,6 +956,7 @@ a.card-link:hover { border-color: var(--accent); }
 @media (max-width: 400px) { .cq-zoom { gap: .35rem; } .cq-editor .cq-zoom .btn { padding: .4rem .6rem; } }
 .cq-leyenda { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; margin: .7rem 0 0; padding: 0; list-style: none; font-size: .88rem; overflow-wrap: anywhere; }
 .cq-leyenda b { font-weight: 500; color: var(--accent); }
+.cq-solapes .cq-enlace { color: var(--accent); padding: .3rem .8rem .3rem 0; text-align: left; }
 .cq-solapes p { margin: .8rem 0 0; padding: .7rem .9rem; background: var(--bg-2); border-left: 3px solid var(--accent); font-size: .92rem; line-height: 1.45; }
 .cq-ajustes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1.5rem; margin-top: 1rem; }
 .cq-ajustes select { max-width: 8rem; }
@@ -980,6 +989,7 @@ html.cq-quieta, html.cq-quieta body { overflow: hidden; }
 .cq-imagen .campo input { width: 100%; box-sizing: border-box; text-overflow: ellipsis; }
 .cq-imagen .campo + .btn-row, .cq-imagen .campo + p:empty + .btn-row { margin-top: 1rem; }
 .cq-tabla th { font-weight: 400; }
+.cq-tabla .cq-n { display: inline-block; min-width: 1.3em; font-weight: 500; color: var(--accent); }
 .cq-tabla th small { color: var(--fg-soft); }
 .calc-tabla.cq-tabla tbody th small { display: block; }
 .cq-tabla .cq-total th, .cq-tabla .cq-total td { font-weight: 500; border-top: 2px solid var(--fg); }

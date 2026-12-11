@@ -13,6 +13,8 @@
    Una estancia en forma de L se escribe con su largo y su ancho totales y con el
    trozo que le falta en una esquina para ser un rectángulo (recorte). En el formulario se escribe
    pared a pared: cada lado tiene una letra en el dibujo y su casilla (ROLES, deducir).
+   Dos o más estancias se pueden unir (grupo): son un solo espacio, sin pared entre ellas. Se mueven y giran juntas,
+   y los metros que comparten se restan del total (silueta, comun). Cada una conserva su nombre y sus medidas.
    Cuando las estancias interiores están juntas, se acota cuánto mide la casa de punta
    a punta (totales): no cuenta los exteriores ni el grosor de los muros de fuera.
    Sin medidas escritas se enseña un ejemplo (EJEMPLO), que se puede abrir y
@@ -36,7 +38,7 @@
    Al abrirlo no se pisa nada: el que estaba pasa a la lista, y un enlace ya abierto no se repite.
    Los enlaces enviados tienen que seguir abriéndose: si cambia su formato, sube la versión y conserva la anterior.
    Formato guardado: { v: 2, id, titulo, tabique, vista, estancias: [{ id, nombre, largo,
-   ancho, x, y, giro, huecos, recorte }] }. huecos es opcional: [{ id, tipo: "puerta" o
+   ancho, x, y, giro, huecos, recorte, grupo }] }. grupo es opcional: un texto, igual en las estancias unidas. huecos es opcional: [{ id, tipo: "puerta" o
    "ventana", lado, pos, ancho, bisagra, abre }], con lado 0 arriba, 1 derecha,
    2 abajo y 3 izquierda de la estancia SIN girar, y pos y ancho en metros (pos,
    desde la izquierda o desde arriba del rectángulo completo). Los lados 4 a 7 son las dos
@@ -90,6 +92,12 @@
    Casos de prueba de los lados de la L ([total, falta, queda]):
    - C.deducir(["", "2", "3"]) → total "5,00", falta "2". C.deducir(["5", "", "3"]) → total "5", falta "2,00".
      C.deducir(["5", "2", ""]) → igual. Con una sola medida, o si queda más que el total, no inventa nada.
+
+   Casos de prueba de las estancias unidas (a = pasillo 1×5 en (0, 0) y b = recibidor 2×2 en (0, 3), los dos con grupo "u1"):
+   - C.calcular([a, b]) → total 7 y comun 2. Sin grupo → total 9 y sin comun. C.solapes([a, b]) → [].
+   - C.silueta([a, b]).d → un solo contorno de seis esquinas, con area 7.
+   - C.pegar(a, { x: 1.1, y: 0, largo: 3, ancho: 2 }) → { dx: 0.1, dy: 0 }. Con x 2 (lejos) → null.
+   - C.girarJuntas([a, b]) cuatro veces → como al principio, con sus puertas y ventanas.
 
    Casos de prueba de las medidas totales (salón 5×4 en (0, 0) y cocina 3×2,5 en (5.1, 0)):
    - C.totales([salón, cocina]) → { x: 0, y: 0, w: 8.1, h: 4, exterior: false }. Con una terraza 5×1,3 en (0, -1.4), lo mismo y exterior: true.
@@ -150,13 +158,15 @@
   function calcular(filas) {
     const est = filas.filter((f) => f.largo > 0 && f.ancho > 0).map((f, i) => {
       const r = recorteDe(f);
-      return Object.assign({
-        nombre: (f.nombre || "").trim() || "Estancia " + (i + 1), largo: f.largo, ancho: f.ancho,
+      return Object.assign(f.n ? { n: f.n } : {}, {
+        nombre: (f.nombre || "").trim() || "Estancia " + (f.n || i + 1), largo: f.largo, ancho: f.ancho,
         area: Math.round((f.largo * f.ancho - (r ? r.largo * r.ancho : 0)) * 100) / 100, exterior: EXTERIOR.test(f.nombre || "")
       }, r ? { recorte: r } : {});
     });
     const suma = (a) => Math.round(a.reduce((s, x) => s + x.area, 0) * 100) / 100;
-    return { est, interior: suma(est.filter((x) => !x.exterior)), exterior: suma(est.filter((x) => x.exterior)), total: suma(est) };
+    const r2 = (n) => Math.round(n * 100) / 100, dentro = comun(filas, false), fuera = comun(filas, true), todo = r2(dentro + fuera);
+    return Object.assign({ est, interior: r2(suma(est.filter((x) => !x.exterior)) - dentro), exterior: r2(suma(est.filter((x) => x.exterior)) - fuera), total: r2(suma(est) - todo) },
+      todo ? { comun: todo } : {});
   }
 
   /* ---------- Colocación (sin DOM) ----------
@@ -211,6 +221,70 @@
     return "M" + p.flat().map(([a, b]) => mm(x + a) + " " + mm(y + b)).join("L") + "Z";
   }
 
+  /* Estancias unidas: las que llevan el mismo grupo son un solo espacio. Se dibujan con un único contorno y lo que
+     comparten se cuenta una vez. Un exterior y un interior no se juntan: se suman por separado. */
+  const esExterior = (e) => EXTERIOR.test(e.nombre || "");
+  const unidas = (a, b) => !!a.grupo && a.grupo === b.grupo && esExterior(a) === esExterior(b);
+  // Las uniones que hay: listas de dos o más estancias colocadas
+  function conjuntos(estancias) {
+    const l = estancias.filter((e) => e.grupo && visible(e) && puesta(e));
+    return l.filter((e, i) => l.findIndex((o) => unidas(o, e)) === i).map((e) => l.filter((o) => unidas(o, e))).filter((g) => g.length > 1);
+  }
+  // Contorno de varias estancias juntas, para el atributo d de un <path>, y los metros cuadrados que ocupan
+  function silueta(l) {
+    const cajas = l.flatMap((e) => partes(e).map((p) => ({ x: mm(e.x + p.x), y: mm(e.y + p.y), x2: mm(e.x + p.x + p.w), y2: mm(e.y + p.y + p.h) })));
+    const cortes = (a, b) => Array.from(new Set(cajas.flatMap((c) => [c[a], c[b]]))).sort((m, n) => m - n), X = cortes("x", "x2"), Y = cortes("y", "y2");
+    const hay = (i, j) => cajas.some((c) => c.x <= X[i] && X[i + 1] <= c.x2 && c.y <= Y[j] && Y[j + 1] <= c.y2);
+    // Los bordes, siempre con el interior a la derecha, se encadenan: cada uno empieza donde acaba otro
+    const sale = new Map(), borde = (a, b, c, d) => { const k = a + " " + b; sale.set(k, (sale.get(k) || []).concat([[c, d]])); };
+    let area = 0;
+    for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < Y.length - 1; j++) {
+      if (!hay(i, j)) continue;
+      const [x, x2, y, y2] = [X[i], X[i + 1], Y[j], Y[j + 1]];
+      area += (x2 - x) * (y2 - y);
+      if (!hay(i, j - 1)) borde(x, y, x2, y);
+      if (!hay(i + 1, j)) borde(x2, y, x2, y2);
+      if (!hay(i, j + 1)) borde(x2, y2, x, y2);
+      if (!hay(i - 1, j)) borde(x, y2, x, y);
+    }
+    let d = "";
+    sale.forEach((fin, inicio) => {
+      while (fin.length) {
+        const p = [inicio.split(" ").map(Number)];
+        for (let q = fin.pop(); q; q = (sale.get(q.join(" ")) || []).pop()) { p.push(q); if (q.join(" ") === inicio) break; }
+        p.pop();
+        // Fuera los puntos que no son esquina
+        d += "M" + p.filter((q, n) => { const a = p[(n + p.length - 1) % p.length], b = p[(n + 1) % p.length]; return (a[0] === q[0]) !== (q[0] === b[0]); }).map((q) => q.join(" ")).join("L") + "Z";
+      }
+    });
+    return { d, area };
+  }
+  // Metros cuadrados contados de más por las estancias unidas
+  function comun(estancias, fuera) {
+    const t = conjuntos(estancias).filter((g) => esExterior(g[0]) === fuera)
+      .reduce((s, g) => s + g.reduce((n, e) => n + partes(e).reduce((m, p) => m + p.w * p.h, 0) - sobra(e), 0) - silueta(g).area, 0);
+    return Math.max(0, Math.round(t * 100) / 100);
+  }
+  // En una L, los dos brazos de partes() comparten un trozo
+  const sobra = (e) => { const o = ocupa(e), k = corte(e); return k ? (o.w - k.w) * (o.h - k.h) : 0; };
+  // Lo que hay que mover «a» para que toque a «b» pared con pared, o null si están separadas o solo se tocan en una esquina
+  function pegar(a, b) {
+    let mejor = null;
+    partes(a).forEach((p) => partes(b).forEach((q) => {
+      const eje = (x, w, x2, w2) => ({ mueve: mm(x2 >= x + w ? x2 - x - w : x >= x2 + w2 ? x2 + w2 - x : 0), comparten: Math.min(x + w, x2 + w2) - Math.max(x, x2) });
+      const h = eje(a.x + p.x, p.w, b.x + q.x, q.w), v = eje(a.y + p.y, p.h, b.y + q.y, q.h), d = Math.abs(h.mueve) + Math.abs(v.mueve);
+      if ((h.comparten > TOLERANCIA || v.comparten > TOLERANCIA) && !(h.mueve && v.mueve) && d <= JUNTAS + 1e-9 && (!mejor || d < mejor.d)) mejor = { d, dx: h.mueve, dy: v.mueve };
+    }));
+    return mejor && { dx: mejor.dx, dy: mejor.dy };
+  }
+  // Un cuarto de vuelta para todas a la vez, sobre el centro del conjunto
+  function girarJuntas(l) {
+    const x = Math.min(...l.map((e) => e.x)), y = Math.min(...l.map((e) => e.y));
+    const cx = (x + Math.max(...l.map((e) => e.x + ocupa(e).w))) / 2, cy = (y + Math.max(...l.map((e) => e.y + ocupa(e).h))) / 2;
+    const a = mm(cx + cy), b = mm(cy - cx);               // redondeadas una sola vez: entre ellas no se abre ninguna rendija
+    return l.map((e) => Object.assign(girar(e, true), { x: mm(a - e.y - ocupa(e).h), y: mm(b + e.x) }));
+  }
+
   const HUECOS = { puerta: 0.8, ventana: 1.2 };           // ancho con el que aparecen; la persona escribe el suyo
   const PARED = 0.2;                                      // hasta esta separación, dos estancias comparten pared
 
@@ -228,6 +302,7 @@
       const p = puesta(e);
       const n2 = Object.assign({}, e, { id, nombre: txt(e.nombre), largo: txt(e.largo), ancho: txt(e.ancho),
         x: p ? e.x : null, y: p ? e.y : null, giro: e.giro === 90 ? 90 : 0 });
+      if ("grupo" in n2 && (typeof n2.grupo !== "string" || !n2.grupo)) delete n2.grupo;
       if ("huecos" in e) n2.huecos = (Array.isArray(e.huecos) ? e.huecos : []).filter((h) => h && HUECOS[h.tipo] && [0, 1, 2, 3, 4, 5, 6, 7].includes(h.lado) && numero(h.pos) && h.ancho > 0)
         .map((h, i) => Object.assign({}, h, { id: "h" + (i + 1) }));
       const r = e.recorte;
@@ -297,7 +372,7 @@
   // Parejas que se pisan: [{ a, b, ancho, alto, metros }], con a y b = id de cada una y metros = el lado corto de la zona común
   function solapes(estancias) {
     const l = estancias.filter((e) => visible(e) && puesta(e)), r = [];
-    l.forEach((a, i) => l.slice(i + 1).forEach((b) => {
+    l.forEach((a, i) => l.slice(i + 1).filter((b) => !unidas(a, b)).forEach((b) => {
       let peor = null;
       partes(a).forEach((p) => partes(b).forEach((q) => {
         const ancho = mm(Math.min(a.x + p.x + p.w, b.x + q.x + q.w) - Math.max(a.x + p.x, b.x + q.x));
@@ -327,12 +402,13 @@
 
   // Gira 90° sobre el centro y vuelve a la cuadrícula de 5 cm. Los empates se redondean al revés a la vuelta,
   // para que girar dos veces deje la estancia donde estaba. Un rectángulo tiene dos posiciones; una L, cuatro: al volver
-  // de 90 a 0 se da la vuelta a la esquina que falta y a sus puertas y ventanas
-  function girar(e) {
+  // de 90 a 0 se da la vuelta a la esquina que falta y a sus puertas y ventanas. Con todas, también un rectángulo se
+  // da la vuelta entero: hace falta cuando gira unido a otras
+  function girar(e, todas) {
     const o = ocupa(e), giro = e.giro === 90 ? 0 : 90, sesgo = giro === 90 ? 1e-6 : -1e-6;
     const r = Object.assign({}, e, { giro });
-    if (giro === 0 && recorteDe(e)) {
-      r.recorte = Object.assign({}, e.recorte, { esquina: (e.recorte.esquina + 2) % 4 });
+    if (giro === 0 && (todas || recorteDe(e))) {
+      if (recorteDe(e)) r.recorte = Object.assign({}, e.recorte, { esquina: (e.recorte.esquina + 2) % 4 });
       if (e.huecos) r.huecos = e.huecos.map((h) => Object.assign({}, h, { lado: h.lado ^ 2, pos: mm(medida(h.lado % 2 ? e.ancho : e.largo) - h.ancho - h.pos) },
         h.bisagra ? { bisagra: h.bisagra === "fin" ? "inicio" : "fin" } : {}));
     }
@@ -412,9 +488,10 @@
   const MAX_ESTANCIAS = 80, MAX_HUECOS = 40, MAX_METROS = 1000;
   function aEnlace(croquis) {
     const c = migrar(croquis), n = (v) => Math.round(v * 1000) / 1000;
+    const grupos = Array.from(new Set(conjuntos(c.estancias).flat().map((e) => e.grupo)));
     const datos = [1, c.titulo || "", c.tabique, c.estancias.map((e) => [e.nombre, e.largo, e.ancho, puesta(e) ? n(e.x) : null, puesta(e) ? n(e.y) : null, e.giro ? 1 : 0,
       e.recorte ? [e.recorte.largo, e.recorte.ancho, e.recorte.esquina] : 0,
-      (e.huecos || []).map((h) => [h.tipo === "puerta" ? 0 : 1, h.lado, n(h.pos), n(h.ancho), h.bisagra === "fin" ? 1 : 0, h.abre === "fuera" ? 1 : 0])])];
+      (e.huecos || []).map((h) => [h.tipo === "puerta" ? 0 : 1, h.lado, n(h.pos), n(h.ancho), h.bisagra === "fin" ? 1 : 0, h.abre === "fuera" ? 1 : 0])].concat(grupos.includes(e.grupo) ? [grupos.indexOf(e.grupo) + 1] : []))];
     const bytes = new TextEncoder().encode(JSON.stringify(datos));
     let t = "";
     bytes.forEach((b) => { t += String.fromCharCode(b); });
@@ -431,6 +508,7 @@
       const estancias = d[3].filter(Array.isArray).slice(0, MAX_ESTANCIAS).map((e) => {
         const bien = cabe(e[3]) && cabe(e[4]), s = { nombre: txt(e[0]), largo: txt(e[1]), ancho: txt(e[2]), x: bien ? e[3] : null, y: bien ? e[4] : null, giro: e[5] === 1 ? 90 : 0 };
         if (Array.isArray(e[6])) s.recorte = { largo: txt(e[6][0]), ancho: txt(e[6][1]), esquina: e[6][2] };
+        if (Number.isInteger(e[8]) && e[8] > 0 && e[8] <= MAX_ESTANCIAS) s.grupo = "u" + e[8];
         const h = (Array.isArray(e[7]) ? e[7] : []).filter((q) => Array.isArray(q) && cabe(q[2]) && cabe(q[3])).slice(0, MAX_HUECOS);
         if (h.length) s.huecos = h.map((q) => (q[0] === 0 ? { tipo: "puerta", lado: q[1], pos: q[2], ancho: q[3], bisagra: q[4] === 1 ? "fin" : "inicio", abre: q[5] === 1 ? "fuera" : "dentro" }
           : { tipo: "ventana", lado: q[1], pos: q[2], ancho: q[3] }));
@@ -440,7 +518,7 @@
       return conDatos(c) ? c : null;
     } catch (e) { return null; }
   }
-  window.EuporiaCroquis = { calcular, medida, migrar, archivar, aEnlace, deEnlace, deducir, esquinasLados, colocarInicial, encajar, solapes, totales, girar, huecoEnMuro, moverHueco, fondoHueco, huecoNuevo };
+  window.EuporiaCroquis = { calcular, medida, migrar, archivar, aEnlace, deEnlace, deducir, esquinasLados, colocarInicial, encajar, solapes, totales, girar, girarJuntas, conjuntos, silueta, pegar, huecoEnMuro, moverHueco, fondoHueco, huecoNuevo };
   if (!form || !salida) return;
 
   /* ---------- Utilidades ---------- */
@@ -493,7 +571,7 @@
     const i = ++serie, f = d || {}, r = f.recorte || { esquina: NUEVA }, l = ladosDe({ largo: f.largo, ancho: f.ancho, recorte: r }), par = r.esquina % 2;
     return `<fieldset class="cq-fila${f.recorte ? " cq-es-ele" : ""}" data-fila data-id="${esc(f.id || idNuevo())}" data-par="${par}">
       <legend class="sr-only">Estancia</legend>
-      <label class="campo cq-nombre"><span>Estancia</span><input type="text" name="nombre" list="cq-sugeridas" autocomplete="off" value="${esc(f.nombre || "")}" placeholder="Salón" id="cq-n-${i}"></label>
+      <label class="campo cq-nombre"><span class="cq-num">Estancia</span><input type="text" name="nombre" list="cq-sugeridas" autocomplete="off" value="${esc(f.nombre || "")}" placeholder="Salón" id="cq-n-${i}"></label>
       <label class="campo cq-recta"><span>Largo <small>(m)</small></span><input type="text" inputmode="decimal" name="largo" autocomplete="off" value="${esc(f.largo || "")}"></label>
       <label class="campo cq-recta"><span>Ancho <small>(m)</small></span><input type="text" inputmode="decimal" name="ancho" autocomplete="off" value="${esc(f.ancho || "")}"></label>
       <button class="cq-quitar" type="button" data-quitar aria-label="Quitar esta estancia" title="Quitar">×</button>
@@ -555,7 +633,7 @@
     caja.hidden = !lista.length;
     caja.querySelector("summary").textContent = `Otros croquis guardados (${lista.length})`;
     caja.querySelector("ul").innerHTML = lista.map((o) => {
-      const c = calcular(migrar(o).estancias), n = c.est.length;
+      const c = contar(migrar(o).estancias), n = c.est.length;
       return `<li><button type="button" data-abrir="${esc(o.id)}"><span>${esc(nombreDe(o))}</span> <small>${n ? `${n} ${n === 1 ? "estancia" : "estancias"} · ${m2(c.total)}` : "Sin estancias completas"}</small></button></li>`;
     }).join("");
   }
@@ -642,7 +720,8 @@
   }
   const menos = (e) => `menos ${dec(e.recorte.largo)} × ${dec(e.recorte.ancho)} m`;
   const tabla = (c) => `<table class="calc-tabla cq-tabla"><thead><tr><th>Estancia</th><th>Largo</th><th>Ancho</th><th>Superficie</th></tr></thead><tbody>${
-    c.est.map((e) => `<tr><th>${esc(e.nombre)}${e.exterior ? " <small>(exterior)</small>" : ""}${e.recorte ? ` <small>(en L, ${menos(e)})</small>` : ""}</th><td>${dec(e.largo)} m</td><td>${dec(e.ancho)} m</td><td>${m2(e.area)}</td></tr>`).join("")}
+    c.est.map((e) => `<tr><th><b class="cq-n">${e.n}</b> ${esc(e.nombre)}${e.exterior ? " <small>(exterior)</small>" : ""}${e.recorte ? ` <small>(en L, ${menos(e)})</small>` : ""}</th><td>${dec(e.largo)} m</td><td>${dec(e.ancho)} m</td><td>${m2(e.area)}</td></tr>`).join("")}
+    ${c.comun ? `<tr><th>Compartido por las estancias unidas <small>(se cuenta una sola vez)</small></th><td></td><td></td><td>−${m2(c.comun)}</td></tr>` : ""}
     ${c.exterior ? `<tr><th>Interior</th><td></td><td></td><td>${m2(c.interior)}</td></tr><tr><th>Exterior</th><td></td><td></td><td>${m2(c.exterior)}</td></tr>` : ""}
     <tr class="cq-total"><th>Total medido</th><td></td><td></td><td>${m2(c.total)}</td></tr></tbody></table>`;
   const AVISO = "Es un croquis de medidas, no un plano: cada estancia está dibujada a la misma escala, pero no en su sitio, y no aparecen puertas, ventanas ni tabiques. La suma es la superficie que has medido: no coincide con los metros construidos de la escritura o del Catastro, que incluyen muros y, a veces, zonas comunes.";
@@ -650,7 +729,7 @@
 
   /* ---------- Dibujo colocado: piezas comunes del editor y de la hoja impresa ----------
      Pieza = estancia calculada (nombre, largo, ancho, area, exterior) + { id, n, x, y, giro }, siempre con posición.
-     n es su número en la lista, para la leyenda. «escala» son los píxeles que mide un metro. */
+     n es su número en la lista de estancias, el mismo que sale en su casilla del formulario y en la leyenda. «escala» son los píxeles que mide un metro. */
   const MARGEN = 2;                                       // metros libres alrededor de lo colocado
   const medidas = (e) => dec(e.largo) + " × " + dec(e.ancho) + (e.recorte ? " en L" : "");
   const cuenta = (e) => `${dec(e.largo)} × ${dec(e.ancho)} m${e.recorte ? ", " + menos(e) : ""} = ${m2(e.area)}`;
@@ -710,15 +789,17 @@
     return `${tapa}<path class="cq-trazo" d="M${pt(0, -3 * px)}L${pt(0, fondo + 3 * px)}M${pt(a, -3 * px)}L${pt(a, fondo + 3 * px)}M${eje}L${punta}"/><path class="cq-arco" d="M${punta}A${a} ${a} 0 0 ${giro} ${otro}"/>`;
   }
 
+  const dibujoUnidas = (piezas) => conjuntos(piezas).map((g) => `<path d="${silueta(g).d}" class="cq-p${g[0].exterior ? " ext" : ""}"/>`).join("");
+
   // Para la hoja impresa y el ejemplo: sin cuadrícula ni selección
   function dibujoColocado(piezas, altoMax) {
     const l = limites(piezas), borde = bordeDe(piezas), sitio = totales(piezas) ? COTA : 0;
     const escala = Math.min((680 - sitio) / (l.w + borde * 2), ((altoMax || 500) - sitio) / (l.h + borde * 2), 110), cota = sitio / escala;
-    const pie = 30 / escala, sinSitio = [];
-    const dentro = piezas.map((e) => {
+    const pie = 30 / escala, sinSitio = [], juntas = conjuntos(piezas).flat();
+    const dentro = dibujoUnidas(piezas) + piezas.map((e) => {
       const r = rotulo(e, escala);
       if (!r.cabe) sinSitio.push(e);
-      return `<path d="${contorno(e, e.x, e.y)}" class="cq-p${e.exterior ? " ext" : ""}"/>${r.svg}`;
+      return (juntas.includes(e) ? "" : `<path d="${contorno(e, e.x, e.y)}" class="cq-p${e.exterior ? " ext" : ""}"/>`) + r.svg;
     }).join("") + piezas.map((e) => (e.huecos || []).map((h) => dibujoHueco(e, h, piezas, escala)).join("")).join("");
     const w = Math.max(l.w + borde * 2, 1 + 80 / escala) + cota, h = l.h + borde * 2 + pie + cota;
     // Debajo, las que no han cabido y la cuenta de las que tienen forma de L, que no sale de multiplicar largo por ancho
@@ -728,8 +809,8 @@
   }
 
   // Estancias con posición → piezas. calcular() deja fuera las mismas que visible() y en el mismo orden
-  const aPiezas = (puestas, c) => puestas.filter(visible).map((e, i) => Object.assign({}, c.est[i], { id: e.id, n: i + 1, x: e.x, y: e.y, giro: e.giro, huecos: e.huecos || [] }));
-  const contar = (l) => calcular(l.map((f) => ({ nombre: f.nombre, largo: medida(f.largo), ancho: medida(f.ancho), recorte: f.recorte })));
+  const aPiezas = (puestas, c) => puestas.filter(visible).map((e, i) => Object.assign({}, c.est[i], { id: e.id, x: e.x, y: e.y, giro: e.giro, huecos: e.huecos || [] }, e.grupo ? { grupo: e.grupo } : {}));
+  const contar = (l) => calcular(l.map((f, i) => ({ n: i + 1, x: f.x, y: f.y, giro: f.giro, grupo: f.grupo, nombre: f.nombre, largo: medida(f.largo), ancho: medida(f.ancho), recorte: f.recorte })));
   const muestra = () => `<figure class="cq-muestra"><figcaption>Así puede quedar el croquis de tu casa <small>(ejemplo con medidas inventadas)</small></figcaption>${
     dibujoColocado(aPiezas(EJEMPLO.estancias, contar(EJEMPLO.estancias)))}<button class="btn ghost" type="button" data-ejemplo>Abrir el ejemplo y probarlo</button></figure>`;
 
@@ -754,16 +835,18 @@
             <li>${icono('<path d="M12 1V23M1 12H23M8 5L12 1L16 5M8 19L12 23L16 19M5 8L1 12L5 16M19 8L23 12L19 16"/>')}<span><strong>Mover:</strong> arrastra la estancia. Al acercarla a otra, encaja sola.</span></li>
             <li>${icono(GIRO)}<span><strong>Girar:</strong> toca la estancia y pulsa este símbolo. Cada vez da un cuarto de vuelta.</span></li>
             <li>${icono('<path d="M4 22V3H5M4 3A18 18 0 0 1 22 21H4"/>')}<span><strong>Puertas y ventanas:</strong> toca la estancia y pulsa «+ Puerta» o «+ Ventana». Arrástralas por la pared.</span></li>
+            <li>${icono('<path d="M1 4H12V9H23V21H8V16H1Z"/>')}<span><strong>Unir:</strong> si dos estancias son un mismo espacio, toca una y pulsa «Unir».</span></li>
             <li class="cq-teclas">${icono('<path d="M1 5H23V19H1ZM5 9H6M10 9H11M15 9H16M19 9H20M7 15H17"/>')}<span><strong>Con el teclado:</strong> elige una estancia, muévela con las flechas y gírala con la <kbd>R</kbd>.</span></li>
           </ul>
           <button class="btn ghost" type="button" data-entendido>Entendido</button>
         </div>
         <div class="cq-barra"><p data-elegida></p>
-          <div data-botones hidden><button class="btn ghost" type="button" data-girar>${icono(GIRO)}Girar</button><button class="btn ghost" type="button" data-medidas aria-label="Cambiar medidas">Medidas</button><button class="btn ghost" type="button" data-nuevo="puerta" aria-label="Añadir una puerta">+ Puerta</button><button class="btn ghost" type="button" data-nuevo="ventana" aria-label="Añadir una ventana">+ Ventana</button></div>
+          <div data-botones hidden><button class="btn ghost" type="button" data-girar>${icono(GIRO)}Girar</button><button class="btn ghost" type="button" data-medidas aria-label="Cambiar medidas">Medidas</button><button class="btn ghost" type="button" data-nuevo="puerta" aria-label="Añadir una puerta">+ Puerta</button><button class="btn ghost" type="button" data-nuevo="ventana" aria-label="Añadir una ventana">+ Ventana</button><button class="btn ghost" type="button" data-unir aria-label="Unir con otra estancia">Unir</button><button class="btn ghost" type="button" data-separar aria-label="Separar de las estancias unidas">Separar</button></div>
+          <div data-botones-unir hidden><label><span>Con</span> <select data-con aria-label="Estancia con la que se une"></select></label><button class="btn" type="button" data-unir-ya>Unir</button><button class="btn ghost" type="button" data-unir-no>Cancelar</button></div>
           <div data-botones-hueco hidden><label>Ancho <input type="text" inputmode="decimal" autocomplete="off" data-ancho-hueco aria-label="Ancho en metros"> m</label><button class="btn ghost" type="button" data-apertura aria-label="Cambiar hacia dónde abre">Apertura</button><button class="btn ghost" type="button" data-quitar-hueco>Quitar</button></div></div>
         <div class="cq-plano" data-plano><svg class="cq-mapa" role="application" aria-label="Distribución de la vivienda. Pasa de una estancia a otra con el tabulador">
           <defs><pattern id="cq-rayas" patternUnits="userSpaceOnUse" width="8" height="8"><path d="M-2 2L2 -2M0 8L8 0M6 10L10 6"/></pattern></defs>
-          <path class="cq-c05"/><path class="cq-c1"/><g data-cotas></g><g data-piezas></g><g data-huecos></g><g data-guias></g><g data-escala></g><g data-asa class="cq-asa" aria-hidden="true"><title>Girar</title><circle class="cq-asa-zona" r="22"/><circle r="15"/><g transform="scale(.68) translate(-12.5 -12.5)">${GIRO}</g></g></svg></div>
+          <path class="cq-c05"/><path class="cq-c1"/><g data-cotas></g><g data-unidas></g><g data-piezas></g><g data-huecos></g><g data-guias></g><g data-escala></g><g data-asa class="cq-asa" aria-hidden="true"><title>Girar</title><circle class="cq-asa-zona" r="22"/><circle r="15"/><g transform="scale(.68) translate(-12.5 -12.5)">${GIRO}</g></g></svg></div>
         <div class="cq-zoom"><button class="btn ghost" type="button" data-zoom="0.8" aria-label="Alejar">−</button><button class="btn ghost" type="button" data-zoom="1.25" aria-label="Acercar">+</button><button class="btn ghost" type="button" data-ajustar>Ajustar</button><button class="btn ghost" type="button" data-ampliar>Ampliar</button><button class="btn ghost" type="button" data-ver-ayuda aria-controls="cq-ayuda" aria-expanded="false">Ayuda</button></div>
         <ul class="cq-leyenda" data-leyenda hidden></ul>
         <div class="cq-solapes" data-solapes aria-live="polite"></div>
@@ -829,15 +912,18 @@
     if (acciones) acciones.hidden = !hay || !!propio;     // el ejemplo no se imprime ni se manda
     ultimo = hay && !propio ? c : null;
     if (!hay) return;
-    poner($("total"), `<p class="calc-lbl">Superficie medida · ${c.est.length} ${c.est.length === 1 ? "estancia" : "estancias"}</p>
-        <p class="calc-big">${dec(c.total)} <small>m²</small></p>
-        ${c.exterior ? `<p class="calc-sub">${m2(c.interior)} de interior y ${m2(c.exterior)} de exterior (terrazas, balcones, patios).</p>` : ""}`);
+    verCifras(c);
     poner($("sueltas"), dibujo(c.est));
-    poner($("tabla"), tabla(c));
     verVista();
     if (!propio && !completada && c.est.length >= 3 && window.EuporiaMedir) {
       completada = true; window.EuporiaMedir("herramienta_completada", { herramienta: "croquis" });
     }
+  }
+  function verCifras(c) {
+    poner($("total"), `<p class="calc-lbl">Superficie medida · ${c.est.length} ${c.est.length === 1 ? "estancia" : "estancias"}</p>
+        <p class="calc-big">${dec(c.total)} <small>m²</small></p>
+        ${c.exterior ? `<p class="calc-sub">${m2(c.interior)} de interior y ${m2(c.exterior)} de exterior (terrazas, balcones, patios).</p>` : ""}${c.comun ? `<p class="calc-sub">Los ${m2(c.comun)} que comparten las estancias unidas se cuentan una sola vez.</p>` : ""}`);
+    poner($("tabla"), tabla(c));
   }
   function verVista() {
     const colocar = estado.vista === "colocar";
@@ -856,7 +942,7 @@
   const cam = { x: 0, y: 0, e: 40, w: 0, h: 0, auto: true };
   const nodos = new Map();                                // id → <g>. Se reutilizan para no perder el foco
   const capaHuecos = $("huecos"), nodosHueco = new Map();  // "estancia/hueco" → <g>
-  let elegida = null, huecoElegido = null, gesto = null, ampliado = false;   // huecoElegido: id dentro de la estancia elegida
+  let elegida = null, huecoElegido = null, uniendo = null, gesto = null, ampliado = false;   // huecoElegido: id dentro de la estancia elegida; uniendo: la que se va a unir, mientras se elige con cuál
   const pieza = (id) => piezas.find((e) => e.id === id);
   const hueco = (e, id) => (e && id ? e.huecos.find((h) => h.id === id) : null) || null;
   const cambiarHueco = (e, h) => { e.huecos = e.huecos.map((q) => (q.id === h.id ? h : q)); };
@@ -947,7 +1033,8 @@
     });
     const mas = l.length - 3;
     if (mas > 0) frases.push(mas === 1 ? "Y hay otra pareja que se pisa." : `Y hay otras ${mas} parejas que se pisan.`);
-    return `<p>${esc(frases.join(" "))} Puede ser la posición o una medida: revísala.</p>`;
+    const unibles = l.slice(0, 3).filter((s) => esExterior(pieza(s.a)) === esExterior(pieza(s.b)));
+    return `<p>${esc(frases.join(" "))} Puede ser la posición o una medida: revísala.${unibles.length ? ` Si son un mismo espacio, únelas: lo que comparten se contará una sola vez. ${unibles.map((s) => `<button class="link cq-enlace" type="button" data-une="${esc(s.a)}" data-y="${esc(s.b)}">Unir ${esc(conArticulo(pieza(s.a).nombre))} y ${esc(conArticulo(pieza(s.b).nombre))}</button>`).join(" ")}` : ""}</p>`;
   }
 
   function cuadricula(paso, soloMedios) {
@@ -962,6 +1049,9 @@
     const pisan = solapes(piezas), marcadas = new Set(pisan.flatMap((s) => [s.a, s.b])), sinSitio = [];
     if (elegida && !pieza(elegida)) elegida = null;
     if (!hueco(pieza(elegida), huecoElegido)) huecoElegido = null;
+    if (uniendo !== elegida || huecoElegido) uniendo = null;
+    const grupos = conjuntos(piezas), enGrupo = (e) => grupos.find((g) => g.includes(e));
+    $("unidas").innerHTML = dibujoUnidas(piezas);
     svg.setAttribute("viewBox", `${cam.x} ${cam.y} ${cam.w / cam.e} ${cam.h / cam.e}`);
     svg.querySelector(".cq-c05").setAttribute("d", cuadricula(0.5, true));
     svg.querySelector(".cq-c1").setAttribute("d", cuadricula(1));
@@ -982,9 +1072,9 @@
       if (!r.cabe) sinSitio.push(e);
       [g.children[0], g.children[1]].forEach((q) => q.setAttribute("d", d));
       g.firstChild.setAttribute("class", "cq-p" + (e.exterior ? " ext" : ""));
-      g.setAttribute("class", "cq-pieza" + (e.id === elegida && !huecoElegido ? " sel" : "") + (marcadas.has(e.id) ? " pisa" : "") + (gesto && gesto.movido && gesto.id === e.id ? " mueve" : ""));
+      g.setAttribute("class", "cq-pieza" + (e.id === elegida && !huecoElegido ? " sel" : "") + (marcadas.has(e.id) ? " pisa" : "") + (enGrupo(e) ? " unida" : "") + (gesto && gesto.movido && gesto.id === e.id ? " mueve" : ""));
       g.setAttribute("aria-pressed", String(e.id === elegida && !huecoElegido));
-      g.setAttribute("aria-label", `${e.nombre}, ${dec(e.largo)} por ${dec(e.ancho)} metros${e.recorte ? ", en forma de L" : ""}. Muévela con las flechas y gírala con la R`);
+      g.setAttribute("aria-label", `${e.nombre}, ${dec(e.largo)} por ${dec(e.ancho)} metros${e.recorte ? ", en forma de L" : ""}${enGrupo(e) ? `, unida con ${enGrupo(e).filter((o) => o !== e).map((o) => o.nombre).join(", ")}` : ""}. Muévela con las flechas y gírala con la R`);
       g.lastChild.innerHTML = r.svg;
     });
     pintarHuecos();
@@ -1004,10 +1094,12 @@
     }
     ponerAsa();
     const s = elegida && pieza(elegida), h = hueco(s, huecoElegido), campo = $("ancho-hueco");
-    $("elegida").textContent = h ? `${h.tipo === "puerta" ? "Puerta" : "Ventana"} · ${s.nombre}` : s ? `${s.nombre} · ${dec(s.largo)} × ${dec(s.ancho)} m${s.recorte ? " en L" : ""}`
+    $("elegida").textContent = h ? `${h.tipo === "puerta" ? "Puerta" : "Ventana"} · ${s.nombre}` : s ? `${s.n} · ${s.nombre} · ${dec(s.largo)} × ${dec(s.ancho)} m${s.recorte ? " en L" : ""}`
       : "Arrastra una estancia para moverla. Tócala para girarla o ponerle puertas y ventanas.";
     $("elegida").classList.toggle("cq-una", !!s);
-    $("botones").hidden = !s || !!h;
+    $("botones").hidden = !s || !!h || !!uniendo;
+    $("separar").hidden = !s || !enGrupo(s);
+    $("botones-unir").hidden = !uniendo;
     $("botones-hueco").hidden = !h;
     if (h) {
       $("apertura").hidden = h.tipo !== "puerta";
@@ -1045,8 +1137,11 @@
   function confirmarCambio(id, esMovimiento) {
     const por = new Map(piezas.map((e) => [e.id, e]));
     estado.estancias = estado.estancias.map((e) => { const p = por.get(e.id); return p ? Object.assign({}, e, { x: p.x, y: p.y, giro: p.giro }, p.huecos.length || e.huecos ? { huecos: p.huecos } : {},
-      p.recorte && e.recorte ? { recorte: Object.assign({}, e.recorte, { esquina: p.recorte.esquina }) } : {}) : e; });
+      p.recorte && e.recorte ? { recorte: Object.assign({}, e.recorte, { esquina: p.recorte.esquina }) } : {}, p.grupo || e.grupo ? { grupo: p.grupo } : {}) : e; });
     guardar(); verEles();
+    const c = contar(estado.estancias);                   // al mover o unir estancias unidas cambia lo que comparten
+    if (!propio) ultimo = c;
+    verCifras(c);
     reajustar(id); pintarEditor();
     if (esMovimiento && !propio) movidas.add(id);
     if (!medidoColocar && movidas.size >= 2) {
@@ -1057,8 +1152,43 @@
   function girarPieza(id) {
     const e = pieza(id);
     if (!e || gesto) return;
-    Object.assign(e, girar(e));
+    const g = conjuntoDe(e), giradas = g.length > 1 ? girarJuntas(g) : [girar(e)];
+    g.forEach((o, i) => Object.assign(o, giradas[i]));
     confirmarCambio(id, false);
+  }
+  // Las estancias unidas a esta, con ella incluida: se mueven y giran juntas
+  const conjuntoDe = (e) => conjuntos(piezas).find((g) => g.includes(e)) || [e];
+  // Con cuáles se puede unir: del mismo tipo, sin unir ya con ella y que se toquen o casi. Primero, las que se pisan
+  function vecinas(e) {
+    const g = conjuntoDe(e);
+    return piezas.filter((o) => !g.includes(o) && esExterior(o) === esExterior(e)).map((o) => ({ o, p: pegar(e, o) })).filter((v) => v.p)
+      .sort((a, b) => solapes([e, b.o]).length - solapes([e, a.o]).length || a.o.n - b.o.n).map((v) => v.o);
+  }
+  function unir(id, con) {
+    const a = pieza(id), b = pieza(con), p = a && b && pegar(a, b);
+    uniendo = null;
+    if (!p || gesto) { pintarEditor(); return; }
+    const todas = conjuntoDe(a).concat(conjuntoDe(b)), usados = new Set(estado.estancias.map((e) => e.grupo));
+    let n = 1;
+    while (usados.has("u" + n)) n++;
+    conjuntoDe(a).forEach((o) => { o.x = mm(o.x + p.dx); o.y = mm(o.y + p.dy); });   // si hay un tabique por medio, se cierra
+    todas.forEach((o) => { o.grupo = "u" + n; });
+    elegida = id; huecoElegido = null;
+    confirmarCambio(id, false);
+    nodos.get(id).focus({ preventScroll: true });
+  }
+  function separar(id) {
+    delete pieza(id).grupo;
+    confirmarCambio(id, false);
+    nodos.get(id).focus({ preventScroll: true });
+  }
+  function elegirConQuien() {
+    const l = vecinas(pieza(elegida));
+    uniendo = elegida;
+    $("con").innerHTML = l.length ? l.map((o) => `<option value="${esc(o.id)}">${o.n} · ${esc(o.nombre)}</option>`).join("") : "<option>Acércala antes a otra</option>";
+    $("con").disabled = $("unir-ya").disabled = !l.length;
+    pintarEditor();
+    (l.length ? $("con") : $("unir-no")).focus({ preventScroll: true });
   }
 
   function enfocarHueco(e, h) {
@@ -1118,6 +1248,11 @@
     return piezas.filter((e) => partes(e).some((p) => x >= e.x + p.x && x <= e.x + p.x + p.w && y >= e.y + p.y && y <= e.y + p.y + p.h))
       .sort((a, b) => a.area - b.area)[0] || null;
   }
+  // La estancia del gesto va a (x, y) y, con ella, las que tenga unidas
+  function mover(g, x, y) {
+    const e = pieza(g.id), dx = x - e.x, dy = y - e.y;
+    g.juntas.forEach((id) => { const o = pieza(id); if (o) { o.x = mm(o.x + dx); o.y = mm(o.y + dy); } });
+  }
   function soltarGesto(cancelar) {
     const g = gesto;
     if (!g) return;
@@ -1133,7 +1268,7 @@
       return;
     }
     if (e && g.movido) {
-      if (cancelar) { e.x = g.x; e.y = g.y; }
+      if (cancelar) mover(g, g.x, g.y);
       if (e.x !== g.x || e.y !== g.y) { confirmarCambio(g.id, true); return; }
     }
     if (!g.movido && !cancelar) {
@@ -1148,7 +1283,7 @@
     const hb = huecoBajo(ev), e = hb ? hb.e : bajo(ev);
     // En una zona vacía, el dedo mueve la página; con ratón o a pantalla completa, desplaza el lienzo
     const desplaza = !e && (ev.pointerType === "mouse" || ampliado);
-    gesto = { puntero: ev.pointerId, id: e ? e.id : null, px: ev.clientX, py: ev.clientY, x: e ? e.x : cam.x, y: e ? e.y : cam.y, movido: false, guias: [], desplaza, h: hb ? hb.h : null };
+    gesto = { puntero: ev.pointerId, id: e ? e.id : null, px: ev.clientX, py: ev.clientY, x: e ? e.x : cam.x, y: e ? e.y : cam.y, movido: false, guias: [], desplaza, juntas: e ? conjuntoDe(e).map((o) => o.id) : [], h: hb ? hb.h : null };
     if (e || desplaza) try { svg.setPointerCapture(ev.pointerId); } catch (err) { /* el puntero ya se levantó */ }
   });
   svg.addEventListener("pointermove", (ev) => {
@@ -1167,8 +1302,8 @@
       cambiarHueco(e, moverHueco(e, hueco(e, g.h.id), q.x, q.y));
     } else if (g.id) {
       const e = pieza(g.id);
-      const r = encajar(Object.assign({}, e, { x: g.x + dx / cam.e, y: g.y + dy / cam.e }), piezas.filter((o) => o !== e), { tabique: estado.tabique, umbral: UMBRAL / cam.e });
-      e.x = r.x; e.y = r.y; g.guias = r.guias;
+      const r = encajar(Object.assign({}, e, { x: g.x + dx / cam.e, y: g.y + dy / cam.e }), piezas.filter((o) => !g.juntas.includes(o.id)), { tabique: estado.tabique, umbral: UMBRAL / cam.e });
+      mover(g, r.x, r.y); g.guias = r.guias;
     } else if (g.desplaza) {
       cam.auto = false;
       cam.x = g.x - dx / cam.e; cam.y = g.y - dy / cam.e;
@@ -1203,7 +1338,7 @@
       else return;
     } else if (f) {
       const paso = ev.shiftKey ? 0.5 : PASO;
-      e.x = mm(e.x + f[0] * paso); e.y = mm(e.y + f[1] * paso);
+      conjuntoDe(e).forEach((o) => { o.x = mm(o.x + f[0] * paso); o.y = mm(o.y + f[1] * paso); });
       confirmarCambio(e.id, true);
     } else if (ev.key === "r" || ev.key === "R") girarPieza(e.id);
     else if (ev.key === "Enter" || ev.key === " ") { elegida = e.id; huecoElegido = null; pintarEditor(); }
@@ -1232,7 +1367,7 @@
       if (gesto && gesto.movido && gesto.id) soltarGesto(true);
       else if (ampliado) ampliar(false);
     } else if (ev.key === "Tab" && ampliado) {            // el tabulador no sale de la capa
-      const l = Array.from(editor.querySelectorAll("button, input, .cq-pieza, .cq-hueco")).filter((b) => b.getClientRects().length);
+      const l = Array.from(editor.querySelectorAll("button, input, select, .cq-pieza, .cq-hueco")).filter((b) => b.getClientRects().length);
       const i = l.indexOf(document.activeElement), fin = ev.shiftKey ? 0 : l.length - 1;
       if (i === -1 || i === fin) { ev.preventDefault(); l[ev.shiftKey ? l.length - 1 : 0].focus(); }
     }
@@ -1251,6 +1386,11 @@
     else if (b.hasAttribute("data-ampliar")) ampliar(true);
     else if (b.hasAttribute("data-listo")) ampliar(false);
     else if (b.hasAttribute("data-girar")) girarPieza(elegida);
+    else if (b.hasAttribute("data-unir")) elegirConQuien();
+    else if (b.hasAttribute("data-unir-ya")) unir(elegida, $("con").value);
+    else if (b.hasAttribute("data-unir-no")) { uniendo = null; pintarEditor(); $("unir").focus({ preventScroll: true }); }
+    else if (b.hasAttribute("data-separar")) separar(elegida);
+    else if (b.dataset.une) unir(b.dataset.une, b.dataset.y);
     else if (b.dataset.nuevo) anadirHueco(b.dataset.nuevo);
     else if (b.hasAttribute("data-apertura")) cambiarApertura(pieza(elegida), hueco(pieza(elegida), huecoElegido));
     else if (b.hasAttribute("data-quitar-hueco")) quitarHueco(pieza(elegida), huecoElegido);
@@ -1259,8 +1399,8 @@
       ampliar(false);
       if (f) { f.scrollIntoView({ block: "center" }); primera(f).focus({ preventScroll: true }); }
     } else if (b.hasAttribute("data-ordenar")) {
-      if (!window.confirm("¿Volver a ordenar las estancias? Se pierde la colocación que has hecho; las medidas, las puertas y las ventanas se quedan igual.")) return;
-      estado.estancias = estado.estancias.map((e) => Object.assign({}, e, { x: null, y: null }));
+      if (!window.confirm("¿Volver a ordenar las estancias? Se pierden la colocación y las uniones que has hecho; las medidas, las puertas y las ventanas se quedan igual.")) return;
+      estado.estancias = estado.estancias.map((e) => Object.assign({}, e, { x: null, y: null, grupo: undefined }));
       movidas.clear(); cam.auto = true;
       pintar();
     }
@@ -1301,7 +1441,7 @@
   const PAGINA = location.origin + location.pathname, CORREO = SITE.email || "";
   const texto = (c) => [`*${titular("Croquis de mi casa")}*`,
     c.est.map((e) => `- ${e.nombre}: ${cuenta(e)}`).join("\n"),
-    (c.exterior ? `Interior: ${m2(c.interior)}\nExterior: ${m2(c.exterior)}\n` : "") + `*Total medido: ${m2(c.total)}*`,
+    (c.comun ? `Compartido por las estancias unidas (se cuenta una vez): −${m2(c.comun)}\n` : "") + (c.exterior ? `Interior: ${m2(c.interior)}\nExterior: ${m2(c.exterior)}\n` : "") + `*Total medido: ${m2(c.total)}*`,
     colocado() ? fraseTotales(piezas) : "",
     "Es un croquis de medidas, no un plano.",
     `Haz el tuyo gratis, sin registrarte, en Euporia: ${PAGINA}`].filter(Boolean).join("\n\n");
