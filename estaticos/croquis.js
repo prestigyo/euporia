@@ -8,6 +8,8 @@
    distribución aproximada; las paredes encajan solas y avisa si se pisan).
    Para que se vea sin explicarlo, la estancia elegida lleva en el dibujo un botón redondo para girarla (asa), y la
    primera vez sale una ayuda corta, que se vuelve a abrir con «Ayuda» (clave euporia_croquis_ayuda: solo si ya se leyó).
+   Al tocar una estancia en el dibujo, sus casillas se resaltan en el formulario (marcarFila). Las medidas de una L que
+   no cuadran salen en rojo (--mal), el único uso de ese color: no es urgencia, es un dato que hay que revisar.
    En la segunda vista se añaden puertas y ventanas a cada estancia: van pegadas
    a su pared, se arrastran por ella y la siguen al moverla o girarla.
    Una estancia en forma de L se escribe con su largo y su ancho totales y con el
@@ -20,7 +22,7 @@
    Sin medidas escritas se enseña un ejemplo (EJEMPLO), que se puede abrir y
    tocar; no se guarda ni se mide, y al salir vuelve lo de la persona.
    NO es un plano: las posiciones son aproximadas y no dibuja el grosor real de los muros
-   (el tabique es solo la separación que se deja al encajar). Para eso está
+   (el tabique es solo la separación que se deja al encajar; puede ser de un tabique o, hasta 40 cm, de un muro de carga). Para eso está
    el paso «Pedir un plano a escala».
    Para enviar hay un solo botón, «Enviar el croquis»: crea la imagen (con la marca, la web y el correo de Euporia) y,
    dentro de esa ventana, están también el texto por WhatsApp y el enlace para otro dispositivo.
@@ -172,7 +174,8 @@
   /* ---------- Colocación (sin DOM) ----------
      Estancia colocada = { id, nombre, largo, ancho, x, y, giro }. Largo y ancho pueden venir como texto o en metros;
      x e y son la esquina superior izquierda en metros (null si no está colocada) y giro es 0 o 90. */
-  const TABIQUES = [0, 0.05, 0.10, 0.15], TABIQUE = 0.10; // separación entre estancias, en metros
+  const TABIQUES = [0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.40], TABIQUE = 0.10; // separación entre estancias, en metros: tabiques y, desde 20 cm, muros de carga
+  const MURO = 0.20;                                      // desde este grosor se llama muro
   const PASO = 0.05;                                      // las posiciones se redondean a 5 cm
   const HUECO = 0.5;                                      // separación al colocar automáticamente
   const JUNTAS = 0.4;                                     // hasta esta separación, dos estancias están juntas (cabe un muro de carga); menor que HUECO
@@ -286,7 +289,7 @@
   }
 
   const HUECOS = { puerta: 0.8, ventana: 1.2 };           // ancho con el que aparecen; la persona escribe el suyo
-  const PARED = 0.2;                                      // hasta esta separación, dos estancias comparten pared
+  const PARED = 0.45;                                     // hasta esta separación, dos estancias comparten pared (cabe el muro más grueso; menor que HUECO)
 
   // Lo guardado → formato 2. Acepta el formato antiguo (un array) y conserva los campos que no conoce
   function migrar(guardado) {
@@ -690,6 +693,8 @@
         c.classList.toggle("cq-pide", !v[rol] && !!ejes[n % 2].falta && l.some((x) => x.some(medida)));   // solo cuando ya ha empezado
         c.parentNode.querySelector("[data-sale]").textContent = sale > 0 ? `Sale ${dec(sale)} m` : "";
       });
+      cajas.forEach((c, n) => c.classList.toggle("cq-mal", !!ejes[n % 2].mal));   // las tres del sentido que no cuadra
+      q("[data-pega]").classList.toggle("cq-mal", ejes.some((x) => x.mal));
       const faltan = ejes.map((x) => x.falta).filter(Boolean);
       const pega = (faltan.length ? [`Falta medir ${faltan.join(", y también ")}. ${medida(e.largo) && medida(e.ancho) ? "Mientras tanto, cuenta como un rectángulo." : "Sin eso, la estancia no sale en el dibujo."}`] : [])
         .concat(ejes.map((x) => x.mal).filter(Boolean)).join(" ");
@@ -852,8 +857,8 @@
         <div class="cq-solapes" data-solapes aria-live="polite"></div>
         <p class="cq-totales" data-totales hidden></p>
         <div class="cq-ajustes">
-          <label class="campo"><span>Separación entre estancias (tabique)</span><select data-tabique>${
-            TABIQUES.map((t) => `<option value="${t}">${Math.round(t * 100)} cm</option>`).join("")}</select><small>Puedes medir el grosor del tabique en el marco de una puerta.</small></label>
+          <label class="campo"><span>Separación entre estancias (tabique o muro)</span><select data-tabique>${
+            TABIQUES.map((t) => `<option value="${t}">${Math.round(t * 100)} cm${t >= MURO - 1e-9 ? " · muro" : ""}</option>`).join("")}</select><small>Puedes medirlo en el marco de una puerta. Vale para la estancia que acercas: si entre dos hay un muro de carga, elige su grosor, acércala y vuelve al de los tabiques.</small></label>
           <button class="link cq-enlace" type="button" data-ordenar>Volver a ordenar</button>
         </div>
       </div></div>
@@ -932,7 +937,7 @@
     $("editor").hidden = !colocar;
     $("aviso").textContent = colocar ? AVISO_COLOCADO : AVISO;
     $("tabique").value = String(estado.tabique);
-    if (colocar) { medirPlano(); if (cam.auto) ajustar(); pintarEditor(); }
+    if (colocar) { medirPlano(); if (cam.auto) ajustar(); pintarEditor(); } else marcarFila(null);
   }
 
   /* ---------- Editor «Mover y girar» ---------- */
@@ -1097,6 +1102,7 @@
     $("elegida").textContent = h ? `${h.tipo === "puerta" ? "Puerta" : "Ventana"} · ${s.nombre}` : s ? `${s.n} · ${s.nombre} · ${dec(s.largo)} × ${dec(s.ancho)} m${s.recorte ? " en L" : ""}`
       : "Arrastra una estancia para moverla. Tócala para girarla o ponerle puertas y ventanas.";
     $("elegida").classList.toggle("cq-una", !!s);
+    marcarFila(s && s.id);
     $("botones").hidden = !s || !!h || !!uniendo;
     $("separar").hidden = !s || !enGrupo(s);
     $("botones-unir").hidden = !uniendo;
@@ -1105,6 +1111,11 @@
       $("apertura").hidden = h.tipo !== "puerta";
       if (document.activeElement !== campo) campo.value = dec(h.ancho); // no se toca mientras se escribe
     }
+  }
+
+  // Las casillas de la estancia elegida en el dibujo se resaltan en el formulario
+  function marcarFila(id) {
+    form.querySelectorAll("[data-fila]").forEach((el) => el.classList.toggle("cq-elegida", !!id && el.dataset.id === id));
   }
 
   // Botón redondo para girar, junto a la esquina de arriba a la derecha de la estancia elegida. Al pulsarlo se queda
