@@ -30,6 +30,8 @@
   --cream-soft: #bdb4a0;
   --gold: #c9a84c;
   --gold-line: rgba(201, 168, 76, .38);
+  --brick: #b3261e;                 /* solo para avisar de un dato que no cuadra */
+  --brick-night: #ff8a7a;
 
   --serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
   --sans: "Jost", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -41,12 +43,12 @@
 
 .tone-light {
   --bg: var(--paper); --bg-2: var(--paper-2); --fg: var(--ink); --fg-soft: var(--ink-soft);
-  --line: var(--rule); --accent: var(--slate); --on-accent: #ffffff; --field: #ffffff;
+  --line: var(--rule); --accent: var(--slate); --on-accent: #ffffff; --field: #ffffff; --mal: var(--brick);
   background: var(--bg); color: var(--fg);
 }
 .tone-dark {
   --bg: var(--night); --bg-2: var(--night-2); --fg: var(--cream); --fg-soft: var(--cream-soft);
-  --line: var(--gold-line); --accent: var(--gold); --on-accent: var(--night); --field: var(--night-2);
+  --line: var(--gold-line); --accent: var(--gold); --on-accent: var(--night); --field: var(--night-2); --mal: var(--brick-night);
   background: var(--bg); color: var(--fg);
 }
 
@@ -838,6 +840,12 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-recorte .cq-pega { font-weight: 500; color: var(--fg); }
 .cq-fila input.cq-pide { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .cq-recorte .cq-pega:empty { display: none; }
+.cq-fila input.cq-mal { border-color: var(--mal); box-shadow: 0 0 0 1px var(--mal); color: var(--mal); }
+.cq-recorte .cq-pega.cq-mal { color: var(--mal); }
+/* Las casillas de la estancia que se ha tocado en el dibujo */
+.cq-fila.cq-elegida { border-bottom-style: solid; border-bottom-color: var(--accent); }
+.cq-fila.cq-elegida input[inputmode]:not(.cq-mal) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--field)); }
+.cq-fila.cq-elegida .cq-num { color: var(--accent); }
 .cq-quitar { grid-column: -2 / -1; width: 44px; height: 44px; background: none; border: 1px solid var(--line); border-radius: 3px; color: var(--fg-soft); font-size: 1.3rem; line-height: 1; cursor: pointer; }
 .cq-quitar:hover { border-color: var(--accent); color: var(--accent); }
 .cq-fin { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1rem; margin-top: 1.2rem; }
