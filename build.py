@@ -885,6 +885,7 @@ def main() -> None:
     shutil.copytree(ESTATICOS / "fuentes", SALIDA / "assets" / "fuentes")
     shutil.copy(ESTATICOS / "favicon.svg", SALIDA / "favicon.svg")
     shutil.copy(ESTATICOS / "og-euporia.png", SALIDA / "og-euporia.png")
+    shutil.copy(ESTATICOS / "llms.txt", SALIDA / "llms.txt")  # guía para asistentes de IA (llmstxt.org); se mantiene a mano
     if (ESTATICOS / "imagenes").is_dir():
         shutil.copytree(ESTATICOS / "imagenes", SALIDA / "imagenes")
     (SALIDA / ".nojekyll").write_text("")

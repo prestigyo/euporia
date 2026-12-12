@@ -63,7 +63,9 @@ Notas para interpretar el contenido:
 
 - [¿Pagarás por el precio o por el valor de referencia?](https://euporia.es/documentos/valor-de-referencia/calculadora/): calcula sobre qué valor se paga el ITP al comprar una vivienda usada.
 - [¿Cuánta hipoteca puedo pedir?](https://euporia.es/off-market/cuanta-hipoteca-puedo-pedir/): estima la hipoteca y el precio máximo según ingresos, deudas y ahorro.
-- [¿Cuánto vale dejar de buscar?](https://euporia.es/herramientas/dejar-de-buscar/): estima cuánto pagar por encima de la tasación según el ahorro disponible.- [Cuánto vale esta casa para ti](https://euporia.es/valorar-visita/): puntúa una visita frente al precio anunciado. Es la versión para compradores del valorador conceptual destacado arriba.
+- [¿Cuánto vale dejar de buscar?](https://euporia.es/herramientas/dejar-de-buscar/): estima cuánto pagar por encima de la tasación según el ahorro disponible.
+- [Cuánto vale esta casa para ti](https://euporia.es/valorar-visita/): puntúa una visita frente al precio anunciado. Es la versión para compradores del valorador conceptual destacado arriba.
+
 ## Optional
 
 - [Quiénes somos](https://euporia.es/quienes-somos/): presentación, forma de trabajar y cuadro de honorarios.
