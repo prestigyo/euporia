@@ -26,6 +26,10 @@
    el paso «Pedir un plano a escala».
    Para enviar hay un solo botón, «Enviar el croquis»: crea la imagen (con la marca, la web y el correo de Euporia) y,
    dentro de esa ventana, están también el texto por WhatsApp y el enlace para otro dispositivo.
+   Medición (solo con consentimiento, por medicion.js): herramienta_completada al tener 3 estancias y al colocar 2;
+   croquis_enviado con canal (imagen, imagen_guardada, whatsapp, enlace o pdf) cuando se envía o se pulsa imprimir;
+   croquis_enlace_abierto al abrir un enlace de otro dispositivo, y plano_escala_pedido al pedir el plano por WhatsApp.
+   Nunca llevan medidas, nombres ni nada escrito. El ejemplo no se mide.
    Las medidas y las posiciones se guardan solo en el navegador (localStorage,
    clave euporia_croquis) y no se envían. Los botones de WhatsApp abren el texto
    escrito y la persona decide si lo manda. La imagen del croquis (PNG) también se
@@ -1448,6 +1452,14 @@
   else window.addEventListener("resize", alCambiarTamano);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => pintarEditor()); // los rótulos se miden con la letra ya cargada
 
+  // Eventos de Analytics. Sin consentimiento, EuporiaMedir no hace nada. Se mandan después de «load», cuando la
+  // medición ya ha configurado Google: un evento anterior se perdería. Solo el canal, nunca datos de la casa
+  function medirCroquis(nombre, canal) {
+    if (propio) return;
+    const ir = () => { if (window.EuporiaMedir) window.EuporiaMedir(nombre, Object.assign({ herramienta: "croquis" }, canal ? { canal } : {})); };
+    if (document.readyState === "complete") setTimeout(ir, 0); else window.addEventListener("load", () => setTimeout(ir, 0), { once: true });
+  }
+
   const titular = (sinNombre) => { const t = String(estado.titulo || "").trim(); return t ? "Croquis: " + t : sinNombre; };
   const PAGINA = location.origin + location.pathname, CORREO = SITE.email || "";
   const texto = (c) => [`*${titular("Croquis de mi casa")}*`,
@@ -1580,10 +1592,11 @@
   ventana.addEventListener("close", () => { URL.revokeObjectURL(enV("img").src); enV("img").removeAttribute("src"); archivo = null; });
   ventana.addEventListener("click", (ev) => {
     if (ev.target === ventana || ev.target.closest("[data-cerrar]")) ventana.close();
-    else if (ev.target.closest("[data-compartir]")) { ventana.close(); window.open("https://wa.me/?text=" + encodeURIComponent(texto(ultimo)), "_blank", "noopener"); }
+    else if (ev.target.closest("[data-bajar]")) medirCroquis("croquis_enviado", "imagen_guardada");
+    else if (ev.target.closest("[data-compartir]")) { medirCroquis("croquis_enviado", "whatsapp"); ventana.close(); window.open("https://wa.me/?text=" + encodeURIComponent(texto(ultimo)), "_blank", "noopener"); }
     else if (ev.target.closest("[data-enlace]")) { ventana.close(); verEnlace(); }
     else if (ev.target.closest("[data-enviar]") && archivo) {
-      navigator.share({ files: [archivo], text: texto(ultimo) }).catch((e) => {
+      navigator.share({ files: [archivo], text: texto(ultimo) }).then(() => medirCroquis("croquis_enviado", "imagen"), (e) => {
         if (e && e.name !== "AbortError") enV("[data-como]").textContent = "No se ha podido abrir el menú de compartir. Guarda la imagen y adjúntala en WhatsApp.";
       });
     }
@@ -1613,9 +1626,9 @@
     if (ev.target === ventanaEnlace || ev.target.closest("[data-cerrar]")) ventanaEnlace.close();
     else if (ev.target === url) url.select();
     else if (ev.target.closest("[data-enviar]")) {
-      navigator.share({ title: titular("Croquis de mi casa"), url: url.value }).catch((e) => { if (e && e.name !== "AbortError") di("No se ha podido abrir el menú de compartir. Copia el enlace y pégalo en un mensaje."); });
+      navigator.share({ title: titular("Croquis de mi casa"), url: url.value }).then(() => medirCroquis("croquis_enviado", "enlace"), (e) => { if (e && e.name !== "AbortError") di("No se ha podido abrir el menú de compartir. Copia el enlace y pégalo en un mensaje."); });
     } else if (ev.target.closest("[data-copiar]")) {
-      try { await navigator.clipboard.writeText(url.value); di("Enlace copiado. Pégalo en un mensaje."); } catch (e) { url.focus(); url.select(); di("No se ha podido copiar solo. El enlace está seleccionado: cópialo tú."); }
+      try { await navigator.clipboard.writeText(url.value); di("Enlace copiado. Pégalo en un mensaje."); medirCroquis("croquis_enviado", "enlace"); } catch (e) { url.focus(); url.select(); di("No se ha podido copiar solo. El enlace está seleccionado: cópialo tú."); }
     }
   });
   // Identificador fijo para cada enlace: abrirlo dos veces no hace dos copias
@@ -1628,6 +1641,7 @@
     if (ampliado) ampliar(false);
     if (propio) { estado = propio; propio = null; }
     const c = deEnlace(m[1]);
+    if (c) medirCroquis("croquis_enlace_abierto");
     if (!c) { cambiar(estado, "Este enlace está incompleto o no es de un croquis. Pide que te lo envíen otra vez."); return; }
     const id = idEnlace(m[1]), lista = [store.get(CLAVE)].concat(store.get(OTROS) || []).filter((o) => o && o.id);
     const igual = lista.find((o) => aEnlace(o) === m[1]), abierto = lista.find((o) => o.id === id);
@@ -1699,9 +1713,10 @@
       const b = e.target.closest("button");
       if (!b || !ultimo) return;
       const t = texto(ultimo);
-      if (b.hasAttribute("data-imprimir")) { preparar(); window.print(); }
+      if (b.hasAttribute("data-imprimir")) { medirCroquis("croquis_enviado", "pdf"); preparar(); window.print(); }
       if (b.hasAttribute("data-imagen")) verImagen();
       if (b.hasAttribute("data-euporia") && SITE.whatsapp) {
+        medirCroquis("plano_escala_pedido");
         window.open(`https://wa.me/${SITE.whatsapp}?text=` + encodeURIComponent("Hola, he hecho el croquis de mi casa con la herramienta de Euporia y necesito un plano a escala:\n\n" + t), "_blank", "noopener");
       }
     });

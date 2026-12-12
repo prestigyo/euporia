@@ -186,7 +186,7 @@ nada de la persona. En la hoja, el menú «Búsquedas → Sin resultados» da la
 - La compilación falla si queda un marcador (`[CONFIRMAR]`, `[PENDIENTE]`…) en una página pública: sigue activa la versión anterior.
 - `SITIO["ga4"]` y `SITIO["clarity"]`: al rellenarlos, aparece el aviso de cookies y se carga `estaticos/medicion.js`. Sus eventos están descritos al principio de ese archivo.
 - Cada evento de Analytics lleva el parámetro `seccion` (Familias, Compradores, Vendedores, Documentos o General), según la ruta de la página; se puede forzar con `seccion:` en el bloque de datos. En Analytics es la dimensión personalizada «Parte de la web». (`content_group` no sirve: Google lo descarta en la vista de página.)
-- Google Analytics: registra `porcentaje`, `segundos`, `formulario`, `canal` y `herramienta` como dimensiones personalizadas, y marca `generate_lead` como evento clave.
+- Google Analytics: registra `porcentaje`, `segundos`, `formulario`, `canal` y `herramienta` como dimensiones personalizadas, y marca `generate_lead` como evento clave. `plano_escala_pedido` (plano pedido desde el croquis) también debe ser evento clave; los envíos del croquis van en `croquis_enviado`, separados por `canal`.
 - Publicidad: sin remarketing en la parte de familias. Google prohíbe usar audiencias propias en anuncios sobre dificultades económicas.
 
 ## Pendientes legales

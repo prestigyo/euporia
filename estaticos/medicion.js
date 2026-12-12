@@ -15,6 +15,9 @@
      herramienta_inicio       primer dato en una calculadora
      herramienta_completada   resultado calculado (diagnóstico)
      carta_descargada         carta al banco (sin decir cuál)
+     croquis_enviado          croquis enviado; canal: imagen, imagen_guardada, whatsapp, enlace o pdf
+     croquis_enlace_abierto   croquis abierto desde un enlace de otro dispositivo
+     plano_escala_pedido      plano a escala pedido por WhatsApp desde el croquis (evento clave)
 
    Cada evento lleva además «seccion» (la parte de la web), para separar los informes.
 
