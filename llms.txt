@@ -1,0 +1,70 @@
+# Euporia
+
+> Euporia es un proyecto de Ramón J. Giménez, consultor inmobiliario. Acompaña a familias de Valencia y su provincia en situaciones difíciles con su vivienda (hipoteca que no se puede pagar, herencias, separaciones, cambios de casa) y vende propiedades off-market, sin publicarlas en portales, en Valencia, Madrid, la Costa Blanca y otras zonas de España.
+
+Notas para interpretar el contenido:
+
+- Las guías están escritas en español y pensadas para la Comunidad Valenciana. Algunas cifras fiscales (por ejemplo, el ITP del 9 %) son las de esa comunidad.
+- Euporia no presta asesoramiento jurídico, fiscal ni financiero. Las guías y calculadoras son orientativas.
+- Las herramientas guardan los datos en el navegador del usuario salvo que este envíe un formulario.
+- El servicio separa las dos partes de una operación. Los honorarios se explican en "Quiénes somos".
+
+## Destacado: valorador conceptual de viviendas
+
+- [Valorador conceptual de viviendas](https://euporia.es/valorar-mi-casa/): "lo que vale tu casa, sin contar metros". Herramienta gratuita y sin dejar datos que describe una vivienda por lo que se nota al vivirla, no por sus metros cuadrados. Tiene 39 preguntas en ocho apartados: luz y aire, calma, la vida que cabe (teletrabajo, comidas, espacio exterior, almacenaje), distribución, barrio y servicios, vida de barrio, estado de la casa y carácter. Devuelve el perfil de la casa y argumentos de venta. Si el usuario aporta una cifra de partida (casas parecidas de la zona, valor de referencia del Catastro, una tasación o el precio que piensa pedir), da también un valor orientativo. No usa precios por zona ni euros por metro. No es una tasación. Las respuestas se guardan solo en el dispositivo y el informe se puede enviar por WhatsApp. Sirve para vender (también sin publicar en portales) y como valor de partida común en herencias, separaciones, cambios de casa o ventas con hipoteca.
+
+## Destacado: croquis de la vivienda
+
+- [Haz el croquis de tu casa](https://euporia.es/documentos/planos-de-la-vivienda/croquis/): herramienta gratuita y sin registro para quien no tiene los planos de su vivienda. Se mide cada estancia de pared a pared y se obtiene su dibujo a escala, sus metros cuadrados y la suma total, sin depender de la cifra de la escritura o del Catastro. Admite estancias rectangulares y en forma de L. Las estancias se pueden mover, girar y unir para ver la distribución, y se les pueden poner puertas y ventanas. Da las medidas de la casa de punta a punta. Exporta una imagen para WhatsApp y un PDF, guarda varios croquis y permite seguir en otro dispositivo. Las medidas se quedan en el dispositivo del usuario y no se envían a ningún sitio. Es un croquis orientativo, no un plano técnico. Si hace falta un plano a escala con tabiques, puertas y ventanas reales, Euporia lo encarga con presupuesto previo. Útil para conocer la superficie real de cada estancia y para enseñar la casa a un comprador antes de la visita.
+
+## Familias: hipoteca
+
+- [¿Te está costando pagar la hipoteca?](https://euporia.es/familias/hipoteca/): página de entrada con los primeros pasos y enlaces a todas las guías de impago.
+- [Tu diagnóstico](https://euporia.es/familias/hipoteca/diagnostico/): herramienta que estima la cuota tras la revisión del euríbor, la tasa de esfuerzo y las salidas posibles. Genera cartas al banco.
+- [Las salidas, en orden](https://euporia.es/familias/hipoteca/salidas/): nueve salidas ordenadas, desde negociar y el Código de Buenas Prácticas hasta la dación en pago y la segunda oportunidad.
+- [Qué pasa si dejo de pagar la hipoteca](https://euporia.es/familias/hipoteca/que-pasa-si-dejo-de-pagar/): fases de un impago, de los intereses de demora a la subasta, y qué hacer en cada una.
+- [Cómo evitar la subasta de tu vivienda](https://euporia.es/familias/hipoteca/evitar-la-subasta/): opciones según la fase, incluso con la subasta ya señalada.
+- [Vender tu casa con hipoteca](https://euporia.es/familias/hipoteca/vender-casa-con-hipoteca/): cuentas de lo que queda tras vender, las tres vías posibles y cómo reconocer una oferta justa.
+- [Cuidado con estas «soluciones»](https://euporia.es/familias/hipoteca/reunificar-deudas-y-otras-trampas/): reunificaciones caras, préstamos privados con la casa como garantía y otras ofertas que empeoran la situación.
+- [Ayuda pública en Valencia](https://euporia.es/familias/hipoteca/ayuda-publica-valencia/): servicios públicos para quien no puede pagar la hipoteca.
+- [Preguntas frecuentes sobre impagos](https://euporia.es/familias/hipoteca/preguntas-frecuentes/): impago, subasta, dación en pago, documentación y coste del servicio.
+
+## Familias: otras situaciones
+
+- [Acompañamiento para familias](https://euporia.es/familias/): índice de todas las situaciones y del proceso de trabajo.
+- [He heredado una vivienda](https://euporia.es/familias/vivienda-heredada/): plazos, aceptación de la herencia, opciones y calculadora de reparto entre herederos.
+- [La casa sigue a nombre de quien falleció](https://euporia.es/familias/vivienda-heredada/casa-a-nombre-de-un-fallecido/): pasos, plazos, impuestos y recargos por retraso.
+- [Herederos sin acuerdo](https://euporia.es/familias/vivienda-heredada/herederos-sin-acuerdo/): qué hacer en cada caso de desacuerdo entre herederos.
+- [Si fallece tu pareja](https://euporia.es/familias/si-fallece-tu-pareja/): la casa, la hipoteca y el seguro de vida.
+- [Nos separamos y compartimos casa](https://euporia.es/familias/vivienda-en-una-separacion/): uso y propiedad de la vivienda, hipoteca conjunta y opciones en un divorcio o separación.
+- [Tenemos que mudarnos](https://euporia.es/familias/vender-y-comprar-a-la-vez/): orden de pasos para vender y comprar a la vez sin pagar dos casas.
+- [La casa se nos ha quedado grande o pequeña](https://euporia.es/familias/cambiar-de-casa/): opciones para cambiar de vivienda, con números e impuestos.
+- [Hipoteca inversa](https://euporia.es/familias/hipoteca-inversa/): funcionamiento, costes y riesgos, con calculadora orientativa para mayores de 65 años.
+- [Nuda propiedad](https://euporia.es/familias/nuda-propiedad/): vender la casa y seguir viviendo en ella, con calculadora orientativa de precio.
+
+## Vender sin publicar y off-market
+
+- [Vender sin publicar](https://euporia.es/vender-sin-publicar/): servicio de venta discreta por niveles de revelación.
+- [Prepara tu ficha ciega](https://euporia.es/vender-sin-publicar/preparar-ficha/): asistente para preparar la ficha de venta discreta de una propiedad.
+- [Vender un inmueble con leasing](https://euporia.es/vender-sin-publicar/inmueble-con-leasing/): cancelar o ceder el contrato, con costes e impuestos.
+- [Propiedades off-market](https://euporia.es/off-market/): listado de inmuebles no publicados en portales.
+- [Se busca en Valencia](https://euporia.es/se-busca/): tablón de demandas de compradores verificadas.
+
+## Documentos de la vivienda
+
+- [Los documentos de tu vivienda](https://euporia.es/documentos/): índice de las guías de documentos.
+- [Qué documentos necesitas para vender tu piso](https://euporia.es/documentos/para-vender/): lista interactiva de los documentos que pide el notario.
+- [Cómo leer la nota simple](https://euporia.es/documentos/nota-simple/): qué es, cómo pedirla y qué significa cada apartado.
+- [El valor de referencia del Catastro](https://euporia.es/documentos/valor-de-referencia/): en qué se diferencia del valor catastral y cómo consultarlo.
+- [El certificado energético](https://euporia.es/documentos/certificado-energetico/): cuándo es obligatorio, validez y coste.
+- [Los planos de tu vivienda](https://euporia.es/documentos/planos-de-la-vivienda/): dónde conseguirlos y qué hacer si no existen. Si no aparecen, el croquis destacado arriba permite dibujarlos.
+
+## Herramientas y calculadoras
+
+- [¿Pagarás por el precio o por el valor de referencia?](https://euporia.es/documentos/valor-de-referencia/calculadora/): calcula sobre qué valor se paga el ITP al comprar una vivienda usada.
+- [¿Cuánta hipoteca puedo pedir?](https://euporia.es/off-market/cuanta-hipoteca-puedo-pedir/): estima la hipoteca y el precio máximo según ingresos, deudas y ahorro.
+- [¿Cuánto vale dejar de buscar?](https://euporia.es/herramientas/dejar-de-buscar/): estima cuánto pagar por encima de la tasación según el ahorro disponible.- [Cuánto vale esta casa para ti](https://euporia.es/valorar-visita/): puntúa una visita frente al precio anunciado. Es la versión para compradores del valorador conceptual destacado arriba.
+## Optional
+
+- [Quiénes somos](https://euporia.es/quienes-somos/): presentación, forma de trabajar y cuadro de honorarios.
+- [Aviso legal y privacidad](https://euporia.es/aviso-legal/): titular (PROA Y POPA EUROPEA S.L.), tratamiento de datos y cookies.
