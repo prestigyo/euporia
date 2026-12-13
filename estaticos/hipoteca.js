@@ -172,10 +172,11 @@
   form.addEventListener("input", pintar);
   form.addEventListener("change", pintar);
   form.addEventListener("submit", (e) => { e.preventDefault(); pintar(); salida.focus(); });
-  // Precarga opcional desde la calculadora de visitas: ?precio=280000
+  // Precarga opcional desde la calculadora de visitas: ?precio=280000&municipio=Valencia%20(Valencia)
   try {
     const q = new URLSearchParams(location.search);
     if (q.get("precio") && form.elements.precio) form.elements.precio.value = q.get("precio");
+    if (q.get("municipio") && form.elements.municipio) form.elements.municipio.value = q.get("municipio");
   } catch (e) { /* sin parámetros */ }
   pintar();
 })();

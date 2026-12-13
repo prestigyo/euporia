@@ -71,7 +71,7 @@
 
   /* ---------- Estado ---------- */
   const nuevo = () => ({ id: Date.now(), started: true, view: "setup", idx: 0,
-    setup: { ref: "", precio: "", m2: "", comprador: "", contacto: "" },
+    setup: { ref: "", municipio: "", precio: "", m2: "", comprador: "", contacto: "" },
     prio: {}, ans: {}, reforma: { nivel: "none", eur: "" }, intuicion: "", nota: "" });
   let S = store.get(K_ESTADO, null) || { started: false, view: "home" };
   let V = "home";
@@ -126,6 +126,40 @@
       <p class="v-disc">Tus visitas se guardan en este dispositivo. Al ver el resultado nos llegan la dirección, el precio y tus puntuaciones, para saber qué valoran los compradores. Tu nombre, tu contacto y tus notas no salen de aquí.</p>`;
   }
 
+  /* ---------- Zona: valor tasado medio del municipio (datos públicos) ----------
+     estaticos/precios-vivienda.js, generado por datos/precios_vivienda.py con la
+     estadística trimestral del Ministerio de Vivienda. Solo contexto: no cambia
+     el valor para ti ni se envía a ningún sitio. */
+  const PRECIOS = window.EUPORIA_PRECIOS || null;
+  const etiquetaZona = (x) => `${x[1]} (${x[0]})`;
+  function zonaDe(texto) {
+    const t = String(texto || "").trim().toLowerCase();
+    if (!t || !PRECIOS) return null;
+    const exacta = PRECIOS.municipios.find((x) => etiquetaZona(x).toLowerCase() === t);
+    if (exacta) return exacta;
+    const iguales = PRECIOS.municipios.filter((x) => x[1].toLowerCase() === t);
+    return iguales.length === 1 ? iguales[0] : null;
+  }
+  function bloqueZona(m, r) {
+    const z = zonaDe(m.municipio);
+    if (!z) return "";
+    const [, mun, , usadaM2, total, tasaciones] = z;
+    const media = usadaM2 || total, metros = num(m.m2);
+    const propio = metros ? r.precio / metros : 0;
+    const dif = propio ? propio / media - 1 : 0;
+    const lectura = !propio ? "Si escribes los m² útiles, verás el precio por metro de esta vivienda a su lado."
+      : Math.abs(dif) < 0.1 ? "El precio por metro está cerca de la media del municipio."
+      : dif > 0 ? "El precio por metro está por encima de la media del municipio: puede estar justificado (zona, estado, vistas) o ser margen de negociación."
+      : "El precio por metro está por debajo de la media del municipio: mira por qué (estado, planta, zona) antes de darlo por una oportunidad.";
+    return `<h3 class="v-sec">En ${esc(mun)}</h3>
+      <div class="v-boxes">
+        <div class="v-box"><span class="bl">Esta vivienda</span><span class="bv">${propio ? fmtNum.format(Math.round(propio)) + " €/m²" : "—"}</span><small>${propio ? "Por metro útil" : "Faltan los m²"}</small></div>
+        <div class="v-box"><span class="bl">Valor tasado medio</span><span class="bv">${fmtNum.format(media)} €/m²</span><small>${usadaM2 ? "Vivienda de más de cinco años" : "Todas las antigüedades"}</small></div>
+        <div class="v-box"><span class="bl">Diferencia</span><span class="bv">${propio ? pct(dif) : "—"}</span><small>Frente a la media</small></div>
+      </div>
+      <p class="v-note-s">${lectura}<br>Media de ${fmtNum.format(tasaciones)} tasaciones de todo el municipio en el ${PRECIOS.periodo} (Ministerio de Vivienda y Agenda Urbana). Las tasaciones no siempre miden los mismos metros que tú, y un barrio puede estar muy lejos de la media: tómalo como orientación.</p>`;
+  }
+
   /* ---------- Inmueble ---------- */
   function setup() {
     const s = S.setup;
@@ -135,6 +169,9 @@
       <div class="v-fields">
         <label class="v-card campo"><span>Inmueble (calle, número o referencia)</span>
           <input type="text" data-f="ref" value="${esc(s.ref)}" placeholder="Ej. Calle Colón 12, 4ª" autocomplete="off"></label>
+        ${PRECIOS ? `<label class="v-card campo"><span>Municipio <small>(opcional, para compararla con la media de la zona)</small></span>
+          <input type="text" data-f="municipio" list="v-municipios" value="${esc(s.municipio || "")}" placeholder="Escribe y elige: Valencia, Madrid…" autocomplete="off">
+          <datalist id="v-municipios">${PRECIOS.municipios.map((x) => `<option value="${esc(etiquetaZona(x))}"></option>`).join("")}</datalist></label>` : ""}
         <div class="v-row2">
           <label class="v-card campo"><span>Precio anunciado (€) *</span>
             <input type="text" inputmode="numeric" data-f="precio" value="${esc(s.precio)}" placeholder="285.000" autocomplete="off" required></label>
@@ -297,6 +334,7 @@
       <p class="v-note-s">Horquilla razonable: ${eur(r.bajo)} – ${eur(r.alto)}<br>
         Valor percibido ${eur(r.valor)}${r.obras ? " − obras " + eur(r.obras) : ""}. ${texto}</p>
       ${alertas(r)}
+      ${bloqueZona(m, r)}
       <h3 class="v-sec">Encaje con lo que buscas</h3>
       <p class="v-sec-s">50 = la vivienda es justo lo que esperabas por su precio. Más es mejor de lo esperado; menos, peor.</p>
       <p class="v-score">${r.score}<small> / 100</small></p>
@@ -306,7 +344,7 @@
       ${barras}
       ${bloqueIntu}
       ${S.nota ? `<h3 class="v-sec">En tus palabras</h3><div class="v-card"><p class="v-quote">${esc(S.nota)}</p></div>` : ""}
-      <p class="v-disc">¿Sabes cuánta hipoteca puedes pedir para esta vivienda? <a class="link" href="/off-market/cuanta-hipoteca-puedo-pedir/?precio=${num(m.precio) || ""}#calculadora">Calcúlalo aquí</a>.</p>
+      <p class="v-disc">¿Sabes cuánta hipoteca puedes pedir para esta vivienda? <a class="link" href="/off-market/cuanta-hipoteca-puedo-pedir/?precio=${num(m.precio) || ""}${zonaDe(m.municipio) ? "&municipio=" + encodeURIComponent(etiquetaZona(zonaDe(m.municipio))) : ""}#calculadora">Calcúlalo aquí</a>.</p>
       ${negociacion()}
       <div class="v-acts">
         <button class="btn" type="button" data-act="wa-share">Compartir por WhatsApp</button>
@@ -481,14 +519,14 @@
   });
 
   /* ---------- Arranque ----------
-     Precarga opcional: /valorar-visita/?ref=Calle%20Colón%2012&precio=285000&m2=95
+     Precarga opcional: /valorar-visita/?ref=Calle%20Colón%2012&precio=285000&m2=95&municipio=Valencia
      (se ignora si hay una visita en curso, para no pisarla) */
   try {
     const q = new URLSearchParams(location.search);
     const enCurso = S.started && S.view && S.view !== "home";
     if (!enCurso && (q.get("precio") || q.get("ref"))) {
       S = nuevo();
-      S.setup.ref = q.get("ref") || ""; S.setup.precio = q.get("precio") || ""; S.setup.m2 = q.get("m2") || "";
+      S.setup.ref = q.get("ref") || ""; S.setup.precio = q.get("precio") || ""; S.setup.m2 = q.get("m2") || ""; S.setup.municipio = q.get("municipio") || "";
       save(); V = "setup";
     }
   } catch (e) {}
