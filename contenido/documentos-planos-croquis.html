@@ -1,8 +1,8 @@
 ---
 ruta: /documentos/planos-de-la-vivienda/croquis/
 titulo: Croquis de tu casa: mide y dibuja por estancias
-descripcion: Haz gratis el croquis de tu casa: mide cada estancia, también en L, colócalas con puertas y ventanas y llévate el dibujo con sus metros. Sin registro.
-funciones: Estancias rectangulares y en forma de L, con una casilla por pared · Puertas y ventanas en cada pared · Mover, girar y encajar las estancias para ver la distribución · Unir estancias que forman un mismo espacio, sin contar dos veces los metros comunes · Superficie de cada estancia, interior, exterior y total · Medidas totales de la casa de punta a punta · Imagen para WhatsApp, PDF e impresión · Varios croquis guardados en el dispositivo · Enlace para seguir en otro dispositivo · Sin registro: los datos no salen del dispositivo
+descripcion: Haz gratis el croquis de tu casa: mide cada estancia, en L o en diagonal, colócalas con puertas y ventanas y llévate el dibujo con sus metros. Sin registro.
+funciones: Estancias rectangulares, en forma de L o con una esquina en diagonal, con una casilla por pared · Puertas y ventanas en cada pared · Mover, girar y encajar las estancias para ver la distribución · Unir estancias que forman un mismo espacio, sin contar dos veces los metros comunes · Superficie de cada estancia, interior, exterior y total · Medidas totales de la casa de punta a punta · Imagen para WhatsApp, PDF e impresión · Varios croquis guardados en el dispositivo · Enlace para seguir en otro dispositivo · Sin registro: los datos no salen del dispositivo
 gratuita: si
 imagen: /imagenes/croquis-ejemplo.png
 imagen_alt: Ejemplo de croquis de una vivienda hecho con la herramienta de Euporia: salón en L, cocina, pasillo, dos dormitorios, baño y terraza, con puertas, ventanas y medidas
@@ -10,7 +10,7 @@ tono: claro
 padre: /documentos/planos-de-la-vivienda/
 miga: Croquis por estancias
 aplicacion: si
-actualizado: 2026-12-12
+actualizado: 2026-12-13
 js: croquis
 ---
 <!--
@@ -23,7 +23,7 @@ js: croquis
     <p class="lead">Si no encuentras los planos de tu vivienda, empieza por aquí: mide cada estancia y te llevas su dibujo a escala, sus metros y la suma. Después puedes moverlas, girarlas y ponerles puertas y ventanas para ver la distribución.</p>
     <p class="lead">Es gratis y no hace falta registrarse: las medidas se quedan en tu dispositivo.</p>
     <ul class="cq-resumen" aria-label="Qué puedes hacer">
-      <li>Estancias rectangulares y en forma de L</li>
+      <li>Estancias rectangulares, en L o con una esquina en diagonal</li>
       <li>Puertas y ventanas</li>
       <li>Mover, girar y unir las estancias</li>
       <li>Metros de cada estancia y en total</li>
@@ -47,7 +47,7 @@ js: croquis
         <ol>
           <li><strong>Usa un metro o un medidor láser</strong> y mide de pared a pared, a la altura del suelo, sin contar el rodapié.</li>
           <li><strong>Mide el largo y el ancho de cada estancia</strong> como si fuera un rectángulo. Apúntalo en metros (3,45) o, si lo prefieres, en centímetros (345).</li>
-          <li><strong>Si una estancia tiene forma de L,</strong> marca «Tiene forma de L» y elige el dibujo que se le parece. Cada pared tiene una letra, de la A a la F: mídelas y escribe cada medida en la casilla de su letra.</li>
+          <li><strong>Si una estancia tiene forma de L,</strong> marca «Tiene forma de L o una esquina en diagonal» y elige el dibujo que se le parece. Cada pared tiene una letra: mídelas y escribe cada medida en la casilla de su letra.</li>
           <li><strong>No te olvides del pasillo, el recibidor y el lavadero:</strong> también son metros de la casa.</li>
           <li><strong>Terrazas, balcones y patios</strong> se suman aparte, como exterior, si los llamas por su nombre.</li>
           <li><strong>Mientras mides, apunta qué estancias se tocan con cuáles:</strong> por ejemplo, «la cocina da al pasillo y al salón». Luego te ayudará a colocarlas.</li>
@@ -85,7 +85,7 @@ js: croquis
       <details><summary>¿Es gratis? ¿Tengo que registrarme?</summary><div class="inner"><p>Es gratis y no hace falta registrarse ni dejar el correo o el teléfono. Las medidas se guardan solo en tu dispositivo. Puedes hacer todos los croquis que quieras, enviarlos y guardarlos en PDF.</p></div></details>
       <details><summary>¿Es un plano de mi vivienda?</summary><div class="inner"><p>No. Es un croquis de medidas: dibuja cada estancia a la misma escala, con su largo, su ancho y sus metros, y te deja colocarlas, con sus puertas y ventanas, para ver la distribución aproximada. No dibuja el grosor real de los muros y no sirve para trámites que pidan un plano firmado por un técnico. Si necesitas un plano a escala con la distribución real, podemos medir la vivienda y dibujarlo.</p></div></details>
       <details><summary>¿Por qué la suma no coincide con los metros de la escritura o del Catastro?</summary><div class="inner"><p>Porque aquí sumas lo que mides dentro de cada estancia, de pared a pared. Los metros construidos de la escritura o del Catastro incluyen además los muros y los tabiques y, a veces, una parte de las zonas comunes del edificio. Por eso suelen ser más.</p></div></details>
-      <details><summary>¿Cómo mido una estancia que no es rectangular?</summary><div class="inner"><p>Si tiene forma de L, marca «Tiene forma de L» y elige el dibujo que se le parece. Cada lado lleva una letra, de la A a la F, y tiene su casilla. No hace falta rellenar las seis: con dos de los lados A, C y E, y dos de los lados B, D y F, la herramienta calcula los que faltan. Si mides todos, te avisa cuando no cuadran. Si la forma es otra, divídela en rectángulos y añade cada uno como una estancia.</p></div></details>
+      <details><summary>¿Cómo mido una estancia que no es rectangular?</summary><div class="inner"><p>Si tiene forma de L, marca «Tiene forma de L o una esquina en diagonal» y elige el dibujo que se le parece. Cada lado lleva una letra, de la A a la F, y tiene su casilla. No hace falta rellenar las seis: con dos de los lados A, C y E, y dos de los lados B, D y F, la herramienta calcula los que faltan. Si mides todos, te avisa cuando no cuadran.</p><p>Si una pared corta una esquina en diagonal (la estancia tiene cinco lados), elige el dibujo con la esquina cortada. Escribe las dos paredes que van de punta a punta y las dos que llegan a la diagonal: la diagonal no hace falta, la herramienta te dice cuánto debería medir para que lo compruebes. El trozo que se resta es la mitad del rectángulo de esa esquina. En la pared en diagonal no se pueden poner puertas ni ventanas, y estas estancias no se unen con otras.</p><p>Las esquinas redondeadas apenas cambian los metros: mide cada pared como si la esquina fuera recta. Si la forma es otra, divídela en rectángulos y añade cada uno como una estancia.</p></div></details>
       <details><summary>¿Cómo coloco las estancias desde el móvil?</summary><div class="inner"><p>Escribe las medidas, elige «Mover y girar» y pulsa «Ampliar» para usar toda la pantalla. Arrastra cada estancia con el dedo: al acercarla a otra, las paredes encajan solas. Si la tocas, aparecen los botones para girarla, cambiar sus medidas o ponerle puertas y ventanas. Para mover el dibujo entero, arrastra una zona vacía. Cuando termines, pulsa «Listo».</p></div></details>
       <details><summary>¿Cómo giro una estancia?</summary><div class="inner"><p>Elige «Mover y girar» y toca la estancia: en una esquina aparece un botón redondo con una flecha. Cada vez que lo pulsas, da un cuarto de vuelta, con sus puertas y ventanas. También puedes usar el botón «Girar» de encima del dibujo o, con teclado, la tecla R. Si una estancia en L te queda como en un espejo, no se arregla girándola: elige otra de las cuatro formas donde escribes sus medidas.</p></div></details>
       <details><summary>¿Cómo pongo las puertas y las ventanas?</summary><div class="inner"><p>En «Mover y girar», toca una estancia y pulsa «+ Puerta» o «+ Ventana». Arrástrala por las paredes hasta su sitio y escribe su ancho: el que aparece al principio es solo un punto de partida. En las puertas, el botón «Apertura» cambia el lado y el sentido en que abren. Una puerta entre dos estancias se pone una sola vez, en cualquiera de las dos.</p></div></details>

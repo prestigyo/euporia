@@ -823,6 +823,7 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-formas { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .cq-formas p { width: 100%; }
 .cq-formas label { position: relative; width: 52px; height: 44px; cursor: pointer; }
+.cq-formas .cq-salto { margin-right: calc(100% - 4 * 52px - 3 * .4rem); }   /* tras la cuarta: las L en una fila y las diagonales en otra */
 .cq-formas input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .cq-formas svg { display: block; box-sizing: border-box; width: 100%; height: 100%; padding: 5px; background: var(--field); border: 1px solid var(--line); border-radius: 3px; pointer-events: none; }
 .cq-formas path { fill: none; stroke: var(--fg-soft); stroke-width: 2px; }
@@ -835,6 +836,9 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-lados text { fill: var(--fg); font: 500 16px var(--sans); text-anchor: middle; }
 .cq-lados .cq-toca path { stroke: var(--accent); stroke-width: 5px; }
 .cq-lados .cq-toca text { fill: var(--accent); font-weight: 700; }
+.cq-recorte .campo.cq-rincon { display: none; }
+.cq-recorte .cq-diag { margin: 0; font-size: .9rem; color: var(--fg-soft); }
+.cq-recorte .cq-diag[hidden] { display: none; }
 .cq-recorte [data-sale] { min-height: 1.4em; margin-bottom: -.3rem; }
 .cq-recorte p { margin: 0; font-size: .88rem; line-height: 1.4; color: var(--fg-soft); }
 .cq-recorte .cq-pega { font-weight: 500; color: var(--fg); }
