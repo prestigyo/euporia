@@ -149,32 +149,7 @@
   }
 
   /* ---------- Off-market: fichas ciegas ---------- */
-  const FICHAS_EJEMPLO = [
-    { ref: "EU-001", tipo: "Vivienda", titulo: "Piso de 3 dormitorios con terraza", zona: "Huerta Norte (Valencia)",
-      entorno: "Municipio con metro a Valencia", superficie: 105, dormitorios: 3, banos: 2,
-      precioDesde: 235000, precioHasta: 255000, estado: "Disponible",
-      certificado: "E", nda: false, destacados: ["Terraza de 18 m²", "Plaza de garaje", "Para entrar a vivir"], ejemplo: true },
-    { ref: "EU-002", tipo: "Vivienda", titulo: "Ático con terraza perimetral", zona: "Madrid",
-      entorno: "Zona este, junto a un gran parque", superficie: 140, dormitorios: 4, banos: 2,
-      precioDesde: 560000, precioHasta: 610000, estado: "Disponible",
-      certificado: "D", nda: false, destacados: ["Terraza de 60 m²", "Orientación sur", "Dos plazas de garaje"], ejemplo: true },
-    { ref: "EU-003", tipo: "Local", titulo: "Local comercial alquilado", zona: "Valencia ciudad",
-      entorno: "Calle comercial de barrio", superficie: 180,
-      precioDesde: 380000, precioHasta: 410000, rentabilidad: "6,1 % bruta con el alquiler actual", estado: "Disponible",
-      certificado: "F", nda: true, cualificacion: "dossier", destacados: ["Inquilino con contrato en vigor", "Fachada a dos calles"], ejemplo: true },
-    { ref: "EU-004", tipo: "Suelo", titulo: "Parcela urbana residencial", zona: "Campo de Turia (Valencia)",
-      entorno: "Zona de chalets consolidada", parcela: 2400,
-      precioDesde: 420000, precioHasta: 460000, estado: "En negociación",
-      nda: true, destacados: ["Servicios a pie de parcela", "Proyecto básico disponible"], ejemplo: true },
-    { ref: "EU-005", tipo: "Edificio", titulo: "Edificio de 6 viviendas para rehabilitar", zona: "Valencia ciudad",
-      entorno: "Barrio céntrico con mucha demanda de alquiler", superficie: 520,
-      precioDesde: 980000, precioHasta: 1050000, estado: "Disponible",
-      certificado: "G", nda: true, cualificacion: "dossier", destacados: ["Un solo propietario", "Sin inquilinos"], ejemplo: true },
-    { ref: "EU-006", tipo: "Vivienda", titulo: "Chalet de 4 dormitorios con piscina", zona: "Costa Blanca (Alicante)",
-      entorno: "Urbanización a 20 minutos de Valencia", superficie: 220, parcela: 800, dormitorios: 4, banos: 3,
-      precioDesde: 590000, precioHasta: 640000, estado: "Reservada",
-      certificado: "E", nda: false, destacados: ["Piscina y jardín", "Todo en una planta"], ejemplo: true }
-  ];
+  // Las fichas salen solo de la hoja «Fichas» (Apps Script, C.fichasUrl): son inmuebles reales con autorización escrita.
 
   const contenedorFichas = $("#fichas");
   let FICHAS = [];
@@ -205,7 +180,6 @@
     return el("article", { class: "ficha", "aria-labelledby": idTitulo },
       el("div", { class: "ficha-top" },
         el("span", { class: "ref", text: f.ref }),
-        f.ejemplo ? el("span", { class: "ejemplo-tag", text: "Ejemplo" }) : null,
         el("span", { class: "estado", "data-e": e, text: f.estado || "Disponible" })),
       el("h3", { id: idTitulo, text: f.titulo }),
       el("p", { class: "entorno", text: [f.zona, f.entorno].filter(Boolean).join(". ") }),
@@ -238,8 +212,7 @@
   }
 
   async function cargarFichas() {
-    let lista = FICHAS_EJEMPLO;
-    const notaEjemplos = $("#nota-ejemplos");
+    let lista = [];
     if (C.fichasUrl) {
       try {
         const r = await fetch(C.fichasUrl);
@@ -252,7 +225,6 @@
         return;
       }
     }
-    if (notaEjemplos) notaEjemplos.hidden = lista !== FICHAS_EJEMPLO;
     FICHAS = lista.filter((f) => {
       const t = terminoVetado(f);
       if (t) console.warn(`Ficha ${f.ref} oculta: contiene «${t}». Revisa la regla de publicación.`);

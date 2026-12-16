@@ -720,8 +720,8 @@ def cabecera(p: dict) -> str:
             items.append(f'<li><a href="{ruta}" class="nav-actual">{e(texto)}</a></li>')
         else:
             items.append(f'<li><a href="{ruta}">{e(texto)}</a></li>')
-    proto = ('<div class="proto" role="note"><div class="wrap">Prototipo en pruebas. Las propiedades son '
-             'ejemplos y los formularios todavía no guardan datos.</div></div>\n') if SITIO["prototipo"] else ""
+    proto = ('<div class="proto" role="note"><div class="wrap">Copia de pruebas. La web es '
+             '<a href="https://euporia.es">euporia.es</a>.</div></div>\n') if SITIO["prototipo"] else ""
     return f'''<a class="skip" href="#contenido">Ir al contenido</a>
 {proto}<header class="site">
   <div class="wrap">
