@@ -188,6 +188,8 @@
         datos.map(([k, v]) => el("div", k.startsWith("Rentabilidad") ? { class: "ancho" } : {},
           el("dt", { text: k }), el("dd", { text: String(v) })))),
       f.destacados?.length ? el("ul", { class: "destacados" }, f.destacados.map((d) => el("li", { text: mayuscula(d) }))) : null,
+      // Si la ficha tiene dossier ciego propio (estaticos/dossieres/<ref>.html), se enlaza aquí
+      C.fichasAmpliadas?.[f.ref] && !opciones.vista ? el("a", { class: "link ficha-mas", href: C.fichasAmpliadas[f.ref], text: "Ver la ficha ampliada" }) : null,
       opciones.vista
         ? el("button", { class: "btn", type: "button", disabled: true, title: "Vista previa", text: "Pedir dossier" })
         : el("button", { class: reservada ? "btn ghost" : "btn", type: "button",
@@ -233,6 +235,10 @@
     rellenarFiltro($("#f-tipo"), FICHAS.map((f) => f.tipo));
     rellenarFiltro($("#f-zona"), FICHAS.map((f) => f.zona));
     pintar();
+    // /off-market/?dossier=EU-003 (desde el dossier ciego): abre directamente la solicitud de esa ficha
+    const pedida = new URLSearchParams(location.search).get("dossier");
+    const ficha = pedida && FICHAS.find((f) => f.ref.toLowerCase() === pedida.toLowerCase());
+    if (ficha) abrirDialogo(slug(ficha.estado || "Disponible") === "reservada" ? "aviso" : "dossier", ficha);
   }
 
   if (contenedorFichas) {

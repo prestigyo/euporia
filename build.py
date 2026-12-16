@@ -49,6 +49,9 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent
 CONTENIDO = RAIZ / "contenido"
 ESTATICOS = RAIZ / "estaticos"
+# Dossier ciego de una ficha off-market, como página propia: estaticos/dossieres/eu-003.html → /off-market/eu-003/
+# (se copia tal cual, sin indexar, y su tarjeta enlaza a ella). El nombre del archivo es la referencia de la hoja Fichas.
+DOSSIERES = ESTATICOS / "dossieres"
 SALIDA = RAIZ / "docs"
 
 # =============================================================================
@@ -815,7 +818,7 @@ def renderizar(p: dict, paginas_por_ruta: dict) -> str:
                             "mapa": {"teselas": SITIO["mapa_teselas"], "atribucion": SITIO["mapa_atribucion"]},
                             "whatsapp": SITIO["whatsapp"], "email": SITIO["email"], "prototipo": SITIO["prototipo"],
                             "ga4": SITIO["ga4"], "clarity": SITIO["clarity"], "herramienta": (p.get("js", "").split() or [""])[-1],
-                            "seccion": seccion(p)},
+                            "seccion": seccion(p), "fichasAmpliadas": fichas_ampliadas()},
                            ensure_ascii=False)
     canonical = "" if es_404 else f'<link rel="canonical" href="{e(url)}">\n'
     datos = "" if es_404 else schema(p, paginas_por_ruta, faqs) + "\n"
@@ -865,6 +868,12 @@ def renderizar(p: dict, paginas_por_ruta: dict) -> str:
 # =============================================================================
 # Generación
 # =============================================================================
+def fichas_ampliadas() -> dict:
+    """Referencia de la ficha → ruta de su dossier ciego (para el enlace de la tarjeta en app.js)."""
+    archivos = sorted(DOSSIERES.glob("*.html")) if DOSSIERES.is_dir() else []
+    return {f.stem.upper(): f"{SITIO['base']}/off-market/{f.stem}/" for f in archivos}
+
+
 def destino(ruta: str) -> Path:
     if ruta.endswith(".html"):
         return SALIDA / ruta.lstrip("/")
@@ -894,6 +903,16 @@ def main() -> None:
         archivo = destino(p["ruta"])
         archivo.parent.mkdir(parents=True, exist_ok=True)
         archivo.write_text(renderizar(p, por_ruta), encoding="utf-8")
+
+    for dossier in sorted(DOSSIERES.glob("*.html")) if DOSSIERES.is_dir() else []:
+        ruta = f"/off-market/{dossier.stem}/"
+        if ruta in por_ruta:
+            raise SystemExit(f"{dossier.name} choca con la página {ruta}")
+        html_ = dossier.read_text(encoding="utf-8")
+        if SITIO["base"]:
+            html_ = re.sub(r'(href|src)="/(?!/)', rf'\1="{SITIO["base"]}/', html_).replace('url("/', f'url("{SITIO["base"]}/')
+        destino(ruta).parent.mkdir(parents=True, exist_ok=True)
+        destino(ruta).write_text(html_, encoding="utf-8")
 
     indice_buscador(paginas)
     comprobar_logica_demandas()

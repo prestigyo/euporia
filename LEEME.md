@@ -135,6 +135,13 @@ Al enviarla, el Apps Script guarda sus datos y elecciones en la hoja **Propuesta
 con `publicar = no` y `autorizacion_escrita = pendiente`. Para publicarla: revisar, confirmar por teléfono,
 firmar la hoja de encargo y poner las dos columnas a «sí». Las fichas con `visibilidad = oculta` nunca salen en el portal.
 
+**Dossier ciego propio de una ficha:** un HTML completo en `estaticos/dossieres/<referencia en minúsculas>.html`
+(por ejemplo `eu-003.html`) se publica tal cual en `/off-market/eu-003/`, sin indexar ni entrar en el mapa del sitio,
+y la tarjeta de esa referencia muestra «Ver la ficha ampliada». Su botón «Pedir el dossier» lleva a
+`/off-market/?dossier=EU-003`, que abre la solicitud de esa ficha (queda en la hoja **Solicitudes**).
+Antes de subir uno: sin dirección, sin motivo de venta, sin marcas ni correos ajenos a Euporia, y con las cifras como estimación.
+Si se retira la ficha de la hoja, borra también su archivo.
+
 ## Publicar en Cloudflare Pages
 
 El mismo repositorio sirve para los dos sitios. Cloudflare define `CF_PAGES=1` al compilar y `build.py` lo detecta:
