@@ -773,6 +773,7 @@ def pie(p: dict) -> str:
       <li><a href="/off-market/cuanta-hipoteca-puedo-pedir/">Cuánta hipoteca puedo pedir</a></li>
       <li><a href="/documentos/">Documentos de tu vivienda</a></li>
       <li><a href="/documentos/para-vender/">Documentos para vender</a></li>
+      <li><a href="/documentos/para-vender/impuestos/">Impuestos al vender</a></li>
       <li><a href="/documentos/valor-de-referencia/">Valor de referencia del Catastro</a></li>
       <li><a href="/documentos/planos-de-la-vivienda/">Planos de la vivienda</a></li>
       <li><a href="/familias/hipoteca-inversa/#calculadora">Calculadora de hipoteca inversa</a></li>

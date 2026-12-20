@@ -52,7 +52,8 @@
       renting: "leasing", registro: "nota simple", cargas: "nota simple", embargada: "embarg",
       mudanza: "cambiar", mudarnos: "cambiar", alquilada: "alquil", inquilino: "alquil", banco: "banco hipoteca",
       papeles: "document", papeleo: "document", notaria: "notario",
-      itp: "impuesto referencia", transmisiones: "impuesto referencia", impuestos: "impuesto"
+      itp: "impuesto referencia", transmisiones: "impuesto referencia", impuestos: "impuesto",
+      plusvalia: "impuesto vender", irpf: "impuesto vender"
     };
     const raiz = (t) => (t.length > 6 ? t.slice(0, t.length - 2) : t);
     const terminos = (texto) => {

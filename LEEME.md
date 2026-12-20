@@ -34,6 +34,7 @@ euporia-apps-script.gs Backend de formularios y fichas (Google Apps Script → G
 | `/vender-sin-publicar/inmueble-con-leasing/` | `contenido/vender-inmueble-con-leasing.html` |
 | `/documentos/planos-de-la-vivienda/croquis/` | `contenido/documentos-planos-croquis.html` (croquis por estancias, rectangulares o en L (con una letra y una casilla por lado), que se pueden arrastrar, girar y encajar, con puertas y ventanas, para ver la distribución aproximada y cuánto mide la casa de punta a punta; sin medidas enseña un ejemplo inventado, `EJEMPLO`; el croquis se imprime o se comparte como imagen, creada en el navegador; usa `estaticos/croquis.js`; se pueden guardar varios croquis con nombre; todo se guarda solo en el navegador, el abierto en la clave `euporia_croquis` y los demás en `euporia_croquis_otros`; para abrirlo en otro dispositivo se crea un enlace con el croquis dentro, tras `#c=`; no envía nada) |
 | `/documentos/valor-de-referencia/calculadora/` | `contenido/documentos-valor-de-referencia-calculadora.html` (ITP sobre el precio o el valor de referencia; base mínima en herencias y donaciones; usa `estaticos/valor-referencia.js`; no guarda ni envía nada) |
+| `/documentos/para-vender/impuestos/` | `contenido/documentos-para-vender-impuestos.html` (plusvalía municipal por los dos métodos e IRPF de la venta, con exenciones de mayores de 65 y reinversión; usa `estaticos/impuestos-venta.js`; no guarda ni envía nada; datos que caducan en `DATOS`) |
 | `/documentos/para-vender/` | `contenido/documentos-para-vender.html` (lista de documentos para vender según el caso, usa `estaticos/documentos-venta.js`; no envía nada, «Pedir ayuda» rellena el formulario de documentos con lo que falta) |
 | `/valorar-mi-casa/` | `contenido/valorar-mi-casa.html` (valorador conceptual para propietarios, usa `estaticos/conceptual.js`) |
 | `/valorar-visita/` | `contenido/valorar-visita.html` (calculadora para compradores, usa `estaticos/visita.js`) |
@@ -134,6 +135,25 @@ El vendedor prepara su ficha en `/vender-sin-publicar/preparar-ficha/` y decide 
 Al enviarla, el Apps Script guarda sus datos y elecciones en la hoja **Propuestas** y un borrador en **Fichas**
 con `publicar = no` y `autorizacion_escrita = pendiente`. Para publicarla: revisar, confirmar por teléfono,
 firmar la hoja de encargo y poner las dos columnas a «sí». Las fichas con `visibilidad = oculta` nunca salen en el portal.
+
+## Revisión anual de datos fiscales
+
+Cada enero (hay una tarea programada que lo hace y avisa a Ramón) se comprueban, con fuente oficial, estos datos.
+Si alguno cambia, se actualiza el valor, el texto y las preguntas frecuentes de su página y la fecha de «revisado»,
+en una rama de prueba; se publica solo con el visto bueno de Ramón.
+
+| Dato | Dónde está | Fuente que manda |
+|---|---|---|
+| Coeficientes máximos de la plusvalía (art. 107.4) | `estaticos/impuestos-venta.js` → `DATOS.plusvalia.coeficientes`; texto en `documentos-para-vender-impuestos.html` | Ley Reguladora de las Haciendas Locales consolidada (BOE-A-2004-4214) y la norma que los actualice |
+| Tipo de la plusvalía en Valencia (29,70 %) y si la ordenanza sigue remitiendo a los coeficientes legales | `DATOS.plusvalia.valencia` | Ordenanza fiscal 1.3 del Ayuntamiento de Valencia (sede.valencia.es) |
+| Escala del ahorro del IRPF (19-21-23-27-30 %) | `DATOS.irpf.tramos`; texto en `documentos-para-vender-impuestos.html` | Ley del IRPF, art. 76 (BOE-A-2006-20764) |
+| ITP de vivienda usada en la Comunidad Valenciana (9 %, 11 % si pasa del millón, 6 % jóvenes) | `estaticos/valor-referencia.js` → `TIPO_CV`; `estaticos/hipoteca.js` → `impuestos`; `estaticos/dejar-de-buscar.js` → `SUPUESTOS.itp`; textos de `documentos-valor-de-referencia-calculadora.html`, `off-market-hipoteca.html` y `herramientas-dejar-de-buscar.html` | Ley 13/1997 de la Generalitat, art. 13 (DOGV o BOE) |
+| IVA y AJD de vivienda nueva | `estaticos/hipoteca.js` → `impuestos.nueva` | Ley del IVA y Ley 13/1997, art. 14 |
+| Bonificación de sucesiones en la Comunidad Valenciana | textos de `familias-vivienda-heredada.html`, `familias-casa-a-nombre-de-un-fallecido.html` y `valor-referencia.js` (rama de herencia) | Ley 13/1997, art. 12 bis |
+
+Después de cambiar algo: ejecutar los casos de prueba de la cabecera de cada script con `node` (cargando el script con un
+`window` y un `document` vacíos) y corregir los resultados esperados si el cambio de tipos los altera.
+El euríbor del diagnóstico (`estaticos/diagnostico.js`) es aparte: se actualiza cada mes.
 
 ## Publicar en Cloudflare Pages
 

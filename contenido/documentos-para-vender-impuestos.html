@@ -1,0 +1,90 @@
+---
+ruta: /documentos/para-vender/impuestos/
+titulo: Impuestos al vender una casa: calculadora
+descripcion: Calcula la plusvalía municipal y el IRPF de la venta de tu casa, en Valencia o en otro municipio, con las exenciones por edad o por comprar otra vivienda.
+tono: claro
+padre: /documentos/para-vender/
+miga: Impuestos al vender
+aplicacion: si
+actualizado: 2026-12-20
+js: impuestos-venta
+---
+<!--
+  Herramienta en estaticos/impuestos-venta.js (se monta en #iv-form). Clases .calc*, .vc-op y .dv-q de estilos.css.
+  No guarda ni envía nada. Los datos que caducan están en DATOS, al principio del script, y se revisan cada enero
+  (LEEME.md, «Revisión anual de datos fiscales»). Si cambian, actualiza también este texto, las preguntas frecuentes y las fuentes.
+-->
+<div class="wrap">
+  <div class="page-head guia-head">
+    <h1 style="max-width:24ch">¿Cuánto pagarás de impuestos al vender tu casa?</h1>
+    <p class="lead">Quien vende una vivienda paga dos impuestos: la plusvalía municipal, al ayuntamiento, y el IRPF, en la declaración de la renta. Escribe tus cifras y te decimos cuánto es cada uno y cuánto te queda de la venta.</p>
+    <p class="lead">No hace falta dejar tus datos.</p>
+
+    <details class="mas-info" id="como-se-calcula">
+      <summary>Cómo se calcula y qué no calcula</summary>
+      <div class="mas-info-texto">
+        <h2>¿Cómo se calcula la plusvalía municipal?</h2>
+        <p>Se calcula de dos formas y se paga la más baja. La objetiva multiplica el valor catastral del suelo por un coeficiente que depende de los años que has tenido la casa. La real aplica a la ganancia de la venta la parte que el suelo representa en el valor catastral. Si vendes por menos de lo que te costó, no se paga.</p>
+        <p>Los coeficientes máximos los fija la ley y cambian a menudo: para las ventas desde el 1 de diciembre de 2026 van del 0,11 al 0,30. En Valencia, la ordenanza fiscal aplica esos coeficientes legales y un tipo del 29,70 %. En otro municipio, escribe su tipo (como máximo, el 30 %); su ayuntamiento puede tener coeficientes más bajos o bonificaciones.</p>
+
+        <h2>¿Cómo se calcula el IRPF de la venta?</h2>
+        <p>La ganancia es lo que recibes, restados los gastos de venta y la plusvalía, menos lo que te costó la casa: el precio y los gastos de la compra, más las obras de mejora con factura. En una casa heredada, lo que te costó es el valor declarado en la herencia. Si sois varios propietarios, cada uno declara su parte.</p>
+        <p>A esa ganancia se le aplica la escala del ahorro, igual en toda España salvo País Vasco y Navarra: 19 % hasta 6.000 €, 21 % hasta 50.000 €, 23 % hasta 200.000 €, 27 % hasta 300.000 € y 30 % por encima.</p>
+
+        <h2>¿Cuándo no se paga IRPF?</h2>
+        <ul>
+          <li><strong>Si tienes 65 años o más</strong> y vendes tu vivienda habitual.</li>
+          <li><strong>Si reinviertes</strong> lo que obtienes en otra vivienda habitual en los dos años anteriores o posteriores a la venta. Si reinviertes solo una parte, queda exenta la parte proporcional. Si la casa tenía hipoteca, cuenta lo que te queda después de cancelarla.</li>
+          <li>Para que sea vivienda habitual, en general tienes que haber vivido en ella al menos tres años seguidos.</li>
+        </ul>
+
+        <h2>Qué no calcula</h2>
+        <ul>
+          <li><strong>Compras anteriores a 1995:</strong> pueden tener una reducción (los coeficientes de abatimiento). Te avisamos, pero no la calculamos.</li>
+          <li><strong>Una vivienda alquilada:</strong> las amortizaciones que te deduciste reducen lo que te costó.</li>
+          <li><strong>Otras ganancias del año</strong> (intereses, fondos, otra venta), que se suman y pueden subir de tramo.</li>
+          <li>Vendedores que no residen en España, sociedades, y el País Vasco y Navarra, que tienen su propio IRPF.</li>
+        </ul>
+        <p>Las cuentas se hacen en tu dispositivo y no se guardan ni se envían.</p>
+
+        <p class="fuentes"><strong>Fuentes:</strong> <a class="link" href="https://www.boe.es/buscar/act.php?id=BOE-A-2004-4214">Ley Reguladora de las Haciendas Locales, arts. 104 a 110 (plusvalía; coeficientes del art. 107.4 según el Real Decreto-ley 29/2026)</a> · <a class="link" href="https://sede.valencia.es/sede/descarga/doc/DOCUMENT_1_20240007632836">Ayuntamiento de Valencia: ordenanza fiscal de la plusvalía (arts. 8.3 y 9.1)</a> · <a class="link" href="https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764">Ley del IRPF, arts. 33, 35, 36, 38 y 76</a> · <a class="link" href="https://www.boe.es/buscar/act.php?id=BOE-A-2007-6820">Reglamento del IRPF, arts. 41 y 41 bis</a></p>
+        <p class="revision">Datos revisados en diciembre de 2026; se revisan cada enero. Es una estimación, no asesoramiento fiscal: confírmalo con tu asesor o en la notaría antes de firmar.</p>
+      </div>
+    </details>
+  </div>
+
+  <section class="calc iv" id="calculadora" aria-label="Calculadora de impuestos al vender una vivienda">
+    <form class="form-card calc-form" id="iv-form" novalidate>
+      <noscript><p class="note">Esta calculadora necesita JavaScript. Cómo se calcula está arriba, en «Cómo se calcula y qué no calcula».</p></noscript>
+    </form>
+    <div class="calc-salida">
+      <div id="iv-resultado" class="calc-resultado" aria-live="polite" tabindex="-1"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="faq-titulo" style="padding-bottom:3rem">
+    <h2 class="section-title" id="faq-titulo">Preguntas frecuentes</h2>
+    <div class="faq">
+      <details><summary>¿Qué impuestos paga quien vende una casa?</summary><div class="inner"><p>Dos: la plusvalía municipal, que se paga al ayuntamiento en los 30 días hábiles siguientes a la escritura, y el IRPF por la ganancia, que se paga en la declaración de la renta del año siguiente. El impuesto de transmisiones patrimoniales lo paga el comprador.</p></div></details>
+      <details><summary>¿Cuánto es la plusvalía municipal en Valencia?</summary><div class="inner"><p>El Ayuntamiento de Valencia aplica un tipo del 29,70 % sobre la base, que es la más baja entre la objetiva (valor catastral del suelo por el coeficiente de los años de tenencia) y la ganancia real del suelo. Si vendes sin ganancia, no se paga.</p></div></details>
+      <details><summary>¿Se paga plusvalía si vendo por menos de lo que me costó?</summary><div class="inner"><p>No. Si el precio de venta no supera el de compra (o el valor declarado en la herencia), no hay incremento de valor y no se paga. Hay que presentarlo igualmente con las dos escrituras.</p></div></details>
+      <details><summary>¿Tengo que pagar IRPF si vendo mi casa con más de 65 años?</summary><div class="inner"><p>No, si es tu vivienda habitual: la ganancia está exenta. Si no lo es, se paga como cualquier otra venta.</p></div></details>
+      <details><summary>¿Y si compro otra vivienda con el dinero de la venta?</summary><div class="inner"><p>Si vendes tu vivienda habitual y reinviertes lo obtenido en otra vivienda habitual en los dos años anteriores o posteriores, la ganancia no paga IRPF. Si reinviertes solo una parte, queda exenta la parte proporcional. Si tenías hipoteca, cuenta lo que te queda después de cancelarla.</p></div></details>
+      <details><summary>¿La plusvalía se puede restar en el IRPF?</summary><div class="inner"><p>Sí. La plusvalía y los gastos de la venta (agencia, certificado energético) se restan de lo que recibes, y los gastos de la compra (impuestos, notaría, registro) se suman a lo que te costó. La calculadora ya lo hace.</p></div></details>
+    </div><!-- /faq -->
+  </section>
+
+  <p class="note" style="margin:0 0 3rem">Antes de vender: la lista de <a class="link" href="/documentos/para-vender/">documentos para vender</a> según tu caso y el <a class="link" href="/documentos/valor-de-referencia/">valor de referencia del Catastro</a>, que el comprador querrá conocer. Si la casa era heredada, mira <a class="link" href="/familias/vivienda-heredada/">vivienda heredada</a>.</p>
+</div>
+
+<div class="band" id="contacto">
+  <div class="wrap two-col">
+    <div class="prose">
+      <h2 class="section-title">¿Quieres que lo revisemos contigo?</h2>
+      <p>Cuéntanos tu caso y preparamos contigo los papeles de la venta. Para los impuestos te ponemos en contacto con un asesor de confianza; no recibimos comisiones de él, y siempre puedes acudir al tuyo.</p>
+      <p>Pedir ayuda no te compromete a nada: ni a vender con nosotros, ni a encargarnos otro servicio.</p>
+    </div>
+    {{form_documento:venta}}
+  </div>
+</div>
+<!-- FIN DE ARCHIVO · documentos-para-vender-impuestos.html -->
