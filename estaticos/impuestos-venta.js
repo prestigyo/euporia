@@ -1,5 +1,5 @@
 /* =====================================================================
-   Euporia · «¿Cuánto pagarás de impuestos al vender tu casa?» y «Cómo pagar menos»
+   Euporia · «¿Cuánto pagarás de impuestos al vender tu casa?» y «Cómo ahorrar gastos»
    Estima los dos impuestos de quien vende una vivienda en territorio común:
    1. Plusvalía municipal (IIVTNU). Se calcula de dos formas y se paga la menor
       (TRLRHL arts. 104.5 y 107, tras el RDL 26/2021):
@@ -11,7 +11,7 @@
       Exenciones: vivienda habitual de quien tiene 65 años o más (LIRPF art. 33.4.b; por propietario) y
       reinversión en otra vivienda habitual en dos años (LIRPF art. 38.1; RIRPF art. 41: «importe total
       obtenido» = valor de transmisión menos el préstamo pendiente que se cancela).
-   3. Cómo pagar menos (medidas(d)): lo que la persona puede hacer en su caso, con el ahorro calculado
+   3. Cómo ahorrar gastos (medidas(d)): lo que la persona puede hacer en su caso, con el ahorro calculado
       volviendo a hacer las cuentas con el cambio: reinversión, cumplir 65, renta vitalicia de mayores de 65
       (LIRPF art. 38.3; RIRPF art. 42), vivienda habitual y sus plazos (RIRPF art. 41 bis.3, reformado por el
       RDL 29/2026 desde el 8-10-2026), gastos con factura (LIRPF art. 35; DGT V0926-18 para la cancelación
@@ -165,7 +165,7 @@
       abatimiento: (d.desde || "") < DATOS.abatimientoAntesDe, desde: d.desde };
   }
 
-  /* ---------- Cómo pagar menos ---------- */
+  /* ---------- Cómo ahorrar gastos ---------- */
   // Devuelve { hacer: [{ id, orden, ahorro, etiqueta, titulo, texto }], evitar: [texto] }.
   // orden 1 = ahorro en euros (de más a menos), 2 = ahorro por cada 1.000 €, 3 = consejo sin cifra.
   function medidas(d) {
@@ -267,7 +267,7 @@
     hacer.sort((a, b) => (a.orden - b.orden) || ((b.ahorro || 0) - (a.ahorro || 0)));
     const evitar = [
       "Poner en la escritura menos de lo que cobras. Es fraude, y te expones a pagar el impuesto con intereses y una sanción.",
-      "Vender por debajo de su valor a un familiar para pagar menos IRPF: si el precio es inferior al de mercado, Hacienda toma el de mercado.",
+      "Vender por debajo de su valor a un familiar para ahorrarte IRPF: si el precio es inferior al de mercado, Hacienda toma el de mercado.",
       'Aceptar una oferta que solo cubre tu deuda cuando la casa vale más: la diferencia es tuya. Lo explicamos en <a class="link" href="/familias/hipoteca/reunificar-deudas-y-otras-trampas/">trampas que conviene evitar</a>.',
       "Firmar las arras sin haber hecho estas cuentas: el precio que aceptes tiene que cubrir la hipoteca, los gastos y los impuestos."
     ];
@@ -388,7 +388,7 @@
     const d = leer();
     const r = calcular(d);
     if (!r) {
-      salida.innerHTML = `<div class="calc-vacio"><p>Escribe el precio de venta, ${d.origen === "herencia" ? "el valor declarado en la herencia y su fecha" : "el precio de compra y su fecha"} para ver los impuestos y cómo pagar menos.</p></div>`;
+      salida.innerHTML = `<div class="calc-vacio"><p>Escribe el precio de venta, ${d.origen === "herencia" ? "el valor declarado en la herencia y su fecha" : "el precio de compra y su fecha"} para ver los impuestos y cómo ahorrar gastos.</p></div>`;
       return;
     }
     const varios = r.n > 1;
@@ -438,8 +438,8 @@
         <p><strong>IRPF.</strong> ${irTxt}</p>
         ${claves.map((t) => `<p>${t}</p>`).join("")}
       </div>
-      <h3 class="calc-h" id="pagar-menos">Cómo pagar menos</h3>
-      <p class="calc-p">${hayImpuestos ? "Lo que puedes hacer en tu caso, de más a menos ahorro." : "En tu caso no pagas impuestos por la venta. Aun así, esto te ayuda a que te quede más."} Todo es legal; confírmalo con tu asesor antes de firmar.</p>
+      <h3 class="calc-h" id="ahorrar-gastos">Cómo ahorrar gastos y aprovechar los que ya pagaste</h3>
+      <p class="calc-p">${hayImpuestos ? "Lo que puedes hacer en tu caso para que los gastos sean menores o te sirvan para pagar menos impuestos, de más a menos ahorro." : "En tu caso no pagas impuestos por la venta. Aun así, esto te ayuda a que te quede más."} Todo es legal; confírmalo con tu asesor antes de firmar.</p>
       <ol class="iv-medidas">
         ${md.hacer.map((m) => `<li class="iv-medida"><h4>${m.titulo}</h4>${m.etiqueta ? `<p class="iv-ahorro">${m.etiqueta}</p>` : ""}<p>${m.texto}</p></li>`).join("")}
       </ol>
