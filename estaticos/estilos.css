@@ -1080,4 +1080,13 @@ html.cq-quieta, html.cq-quieta body { overflow: hidden; }
 .iv .calc-form h2:not(:first-child) { margin-top: 2rem; padding-top: 1.4rem; border-top: 1px solid var(--line); font-size: clamp(1.35rem, 2.4vw, 1.6rem); }
 .iv .calc-form .dv-q { margin-top: 1.2rem; }
 .iv .calc-form .btn { margin-top: 1.6rem; }
+.iv .calc-form .vc-op small { color: var(--fg-soft); }
+/* Resultado: «Cómo pagar menos» y «Lo que no conviene hacer» */
+.iv-medidas { list-style: none; margin: 0 0 .5rem; padding: 0; display: grid; gap: .6rem; }
+.iv-medida { padding: .85rem 1rem .95rem; background: var(--bg-2); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 3px; }
+.iv-medida h4 { font: 500 1rem/1.35 var(--sans); margin: 0 0 .2rem; }
+.iv-medida .iv-ahorro { font-family: var(--serif); font-size: 1.3rem; line-height: 1.25; color: var(--accent); margin: 0 0 .35rem; }
+.iv-medida p { margin: 0; font-size: .9rem; line-height: 1.55; color: var(--fg-soft); }
+.iv-no { margin: 0 0 1.2rem; padding-left: 1.1rem; color: var(--fg-soft); }
+.iv-no li + li { margin-top: .5rem; }
 
