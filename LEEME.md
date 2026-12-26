@@ -43,6 +43,7 @@ euporia-apps-script.gs Backend de formularios y fichas (Google Apps Script → G
 | `/se-busca/nueva/?c=D-001-CLAVE` | `contenido/se-busca-nueva.html` (formulario de 5 pasos del demandante, usa `estaticos/demanda-form.js`; noindex) |
 | `/herramientas/dejar-de-buscar/` | `contenido/herramientas-dejar-de-buscar.html` (calculadora, usa `estaticos/dejar-de-buscar.js`) |
 | `/documentos/` y sus cuatro guías | `contenido/documentos*.html` (nota simple, valor de referencia, certificado energético, planos; formulario `{{form_documento:clave}}` → hoja «Documentos») |
+| `/valoraciones-y-tasaciones/` | `contenido/valoraciones-y-tasaciones.html` (valoración profesional, tasación oficial e informe pericial; formulario `{{form_tasacion}}` → hoja «Tasaciones») |
 | `/quienes-somos/` | `contenido/quienes-somos.html` |
 | `/aviso-legal/` | `contenido/aviso-legal.html` |
 
@@ -87,6 +88,19 @@ Nunca usa precios por zona ni €/m². Supuestos en `VALOR`. Si no tiene cifra, 
 - Lógica, preguntas y puntuaciones: `estaticos/conceptual.js` (`D`, `UMBRAL`, `ARREGLO`). Casos de prueba en su cabecera.
 - No envía nada: las respuestas se guardan en el navegador (`localStorage`, clave `euporia_conceptual`). WhatsApp abre el resumen y la persona decide si lo manda.
 - Si cambias preguntas o umbrales, revisa el texto y las FAQ de `contenido/valorar-mi-casa.html`.
+
+## Valoraciones y tasaciones
+
+Página `/valoraciones-y-tasaciones/`. Tres servicios: la valoración la hace Euporia; la tasación oficial la firma una sociedad
+homologada por el Banco de España, y el informe pericial, un perito. No se nombra a ninguna empresa sin contrato firmado ni se ponen precios
+hasta que Ramón los decida. Los enlaces pueden dejar elegido el servicio: `?servicio=valoracion#contacto` (o `tasacion`, `pericial`).
+
+- **Orden para publicar:** primero pegar `euporia-apps-script.gs`, ejecutar `configurar` y publicar versión nueva; después, la web.
+  Al revés, el formulario daría error.
+- **Hoja «Tasaciones»:** las columnas amarillas las rellena Ramón. `precio_cliente` es lo que paga el cliente; `ingreso_euporia`, lo que
+  factura Euporia (son distintos si factura la tasadora o el perito). `num_factura` y `cobrado` siguen el cobro; `captacion`, si acaba en encargo de venta.
+- **Captación:** solo se habla de vender a quien marcó la casilla (`acepta_contacto_venta = sí`).
+- Si cambian la caducidad (seis meses) o la obligación del banco de aceptar la tasación, actualiza el texto y las FAQ. Fuentes al pie de la página.
 
 ## Demandas «Se busca en Valencia»
 

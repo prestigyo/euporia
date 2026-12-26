@@ -48,7 +48,7 @@
       impago: "pagar", impagos: "pagar", moroso: "pagar", morosidad: "pagar", cuota: "pagar",
       muerte: "fallec", fallecido: "fallec", fallecida: "fallec", murio: "fallec", viudo: "fallec", viuda: "fallec",
       jubilacion: "inversa nuda", jubilado: "inversa nuda", pension: "inversa nuda", mayores: "inversa nuda",
-      tasacion: "valor", tasar: "valor", precio: "valor", vale: "valor", catastral: "catastro referencia",
+      tasacion: "valor", tasar: "tasacion valor", tasador: "tasacion", perito: "tasacion pericial", peritaje: "tasacion pericial", precio: "valor", vale: "valor", catastral: "catastro referencia",
       renting: "leasing", registro: "nota simple", cargas: "nota simple", embargada: "embarg",
       mudanza: "cambiar", mudarnos: "cambiar", alquilada: "alquil", inquilino: "alquil", banco: "banco hipoteca",
       papeles: "document", papeleo: "document", notaria: "notario",
@@ -137,6 +137,14 @@
   }
 
   /* ---------- Formulario de familias: situación elegida ---------- */
+  // Tasaciones: los enlaces «Pedir…» y ?servicio=… dejan elegido el servicio en el formulario
+  const selServicio = $("#sel-servicio");
+  if (selServicio) {
+    const elegir = (v) => { if ([...selServicio.options].some((o) => o.value === v)) selServicio.value = v; };
+    elegir(new URLSearchParams(location.search).get("servicio") || "");
+    $$("[data-servicio]").forEach((a) => a.addEventListener("click", () => elegir(a.dataset.servicio)));
+  }
+
   const selSituacion = $("#sel-situacion");
   if (selSituacion) {
     const pedida = new URLSearchParams(location.search).get("situacion");
@@ -311,6 +319,7 @@
     dossier: "Solicitud enviada. Te escribiremos con el acuerdo de confidencialidad; en cuanto lo firmes, te enviamos el dossier.",
     aviso: "Hecho. Te escribiremos si la propiedad vuelve a estar disponible.",
     valoracion: "Recibido. Te contactaremos para concretar la valoración.",
+    tasacion: "Recibido. Te contactaremos para decirte qué informe te sirve, cuánto cuesta y quién lo firma. No te compromete a nada.",
     hipoteca: "Recibido. Te escribiremos para presentarte al intermediario. No te comprometes a nada.",
     documento: "Recibido. Te contactaremos para decirte qué necesitamos de ti y, si tiene algún coste, cuánto es antes de empezar."
   };

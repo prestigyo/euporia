@@ -14,6 +14,8 @@
  *                                    visita: si la persona edita sus respuestas, se sustituye.
  *      negociacion                 → hoja "Negociaciones" (quiere que negociemos por él/ella)
  *      documento                   → hoja "Documentos" (valor de referencia, certificado energético, planos)
+ *      tasacion                    → hoja "Tasaciones" (valoración, tasación oficial o informe pericial). Las columnas desde
+ *                                    «quien_firma» las rellenas tú: encargo, factura, cobro y si acaba en venta.
  *      croquis_problema            → hoja "Problemas" (qué no encaja o falla en el croquis de la vivienda; contacto y croquis, opcionales)
  *      hipoteca                    → hoja "Hipotecas" (quiere que un intermediario estudie su caso; con consentimiento de cesión)
  *  - doGet (?accion=fichas): devuelve las fichas publicables de la hoja "Fichas".
@@ -81,6 +83,9 @@ const CABECERAS = {
     "diferencia_pct", "encaje", "obras_eur", "intuicion", "nota", "resumen", "acepta_privacidad", "pagina", "estado_interno"],
   Hipotecas: ["fecha", "nombre", "contacto", "mensaje", "resumen", "acepta_cesion", "acepta_privacidad", "pagina", "intermediario", "enlace_enviado", "estado_interno"],
   Documentos: ["fecha", "nombre", "contacto", "documento", "direccion", "mensaje", "acepta_privacidad", "pagina", "estado_interno"],
+  Tasaciones: ["fecha", "nombre", "contacto", "servicio", "finalidad", "tipo_inmueble", "zona", "direccion", "mensaje",
+    "acepta_privacidad", "acepta_contacto_venta", "pagina", "quien_firma", "quien_factura", "precio_cliente", "ingreso_euporia",
+    "presupuesto_enviado", "encargo_aceptado", "fecha_entrega", "num_factura", "cobrado", "captacion", "notas_internas", "estado_interno"],
   Problemas: ["fecha", "caso", "mensaje", "contacto", "croquis", "acepta_privacidad", "pagina", "estado_interno"],
   Fichas: ["ref", "tipo", "titulo", "zona", "entorno", "superficie_m2", "parcela_m2", "superficie_aprox", "dormitorios",
     "banos", "precio_desde", "precio_hasta", "rentabilidad", "certificado_energetico", "estado", "destacados",
@@ -88,7 +93,7 @@ const CABECERAS = {
 };
 
 const DESTINO = { familia: "Familias", valoracion: "Valoraciones", propietario: "Propietarios", dossier: "Solicitudes", aviso: "Solicitudes",
-  busqueda: "Solicitudes", ficha_propuesta: "Propuestas", visita: "Visitas", negociacion: "Negociaciones", documento: "Documentos", croquis_problema: "Problemas", hipoteca: "Hipotecas" };
+  busqueda: "Solicitudes", ficha_propuesta: "Propuestas", visita: "Visitas", negociacion: "Negociaciones", documento: "Documentos", tasacion: "Tasaciones", croquis_problema: "Problemas", hipoteca: "Hipotecas" };
 
 /** Ejecutar una vez (o de nuevo tras actualizar): crea pestañas y añade las columnas que falten. */
 function configurar() {
@@ -145,6 +150,13 @@ const FORMATO = {
   Valoraciones: { amarillo: ["estado_interno"], listas: { estado_interno: ESTADO_CONTACTO } },
   Negociaciones: { amarillo: ["estado_interno"], listas: { estado_interno: ESTADO_CONTACTO } },
   Documentos: { amarillo: ["estado_interno"], listas: { estado_interno: ESTADO_CONTACTO } },
+  Tasaciones: {
+    amarillo: ["quien_firma", "quien_factura", "precio_cliente", "ingreso_euporia", "presupuesto_enviado", "encargo_aceptado",
+      "fecha_entrega", "num_factura", "cobrado", "captacion", "notas_internas", "estado_interno"],
+    listas: { quien_factura: ["Euporia", "Sociedad de tasación", "Perito"], presupuesto_enviado: SI_NO, encargo_aceptado: SI_NO,
+      cobrado: SI_NO, captacion: ["Sin hablar", "En conversación", "Encargo de venta firmado", "No vende"],
+      estado_interno: ["Nueva", "Contactado", "Presupuestada", "Encargada", "Entregada", "Cerrada", "Descartada"] }
+  },
   Problemas: { amarillo: ["estado_interno"], listas: { estado_interno: ["Nuevo", "En estudio", "Resuelto", "Descartado"] } }
 };
 
@@ -308,6 +320,11 @@ function doPost(e) {
       return json_({ ok: true });                                   // estadística: sin avisos ni acuses
     }
     if (tipo === "negociacion" && String(d.acepta_privacidad) !== "sí") return json_({ ok: false, error: "sin consentimiento" });
+    if (tipo === "tasacion") {
+      if (String(d.acepta_privacidad) !== "sí") return json_({ ok: false, error: "sin consentimiento" });
+      // Las columnas de gestión solo las rellenas tú: nunca llegan desde la web
+      FORMATO.Tasaciones.amarillo.forEach((c) => { delete d[c]; });
+    }
     if (tipo === "hipoteca" && String(d.acepta_cesion) !== "sí") return json_({ ok: false, error: "sin consentimiento de cesión" });
     if (tipo === "croquis_problema") {
       if (!d.caso && !d.mensaje) return json_({ ok: false, error: "vacío" });

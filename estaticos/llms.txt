@@ -50,6 +50,10 @@ Notas para interpretar el contenido:
 - [Propiedades off-market](https://euporia.es/off-market/): listado de inmuebles no publicados en portales.
 - [Se busca en Valencia](https://euporia.es/se-busca/): tablón de demandas de compradores verificadas.
 
+## Valoraciones y tasaciones
+
+- [Valoraciones y tasaciones](https://euporia.es/valoraciones-y-tasaciones/): qué informe hace falta según el caso (vender, hipoteca, herencia, separación, Hacienda o juicio) y cómo pedirlo. La valoración profesional la hace Euporia; la tasación oficial la firma una sociedad homologada por el Banco de España y el informe pericial, un perito independiente. Euporia no es una sociedad de tasación: coordina el encargo, con presupuesto previo por escrito.
+
 ## Documentos de la vivienda
 
 - [Los documentos de tu vivienda](https://euporia.es/documentos/): índice de las guías de documentos.

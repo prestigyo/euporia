@@ -30,6 +30,7 @@ Después va el cuerpo en HTML. Huecos disponibles:
     {{situaciones}} {{situaciones_mini}} {{form_familia}} {{form_familia:herencia}}
     {{form_propietario}} {{dialogo_offmarket}} {{comparativa}} {{cfg:clave}} {{revision}}
     {{hipoteca_nav}} {{datos_titular}} {{boton_cookies}} {{form_documento:clave}} {{documentos_nav}}
+    {{form_tasacion}}
 Las preguntas frecuentes escritas como
     <details><summary>Pregunta</summary><div class="inner"><p>Respuesta</p></div></details>
 dentro de <div class="faq"> se convierten solas en Schema FAQPage.
@@ -255,7 +256,7 @@ def seccion(p: dict) -> str:
         return "Familias"
     if r.startswith("/documentos/"):
         return "Documentos"
-    if r.startswith(("/vender-sin-publicar/", "/valorar-mi-casa/")):
+    if r.startswith(("/vender-sin-publicar/", "/valorar-mi-casa/", "/valoraciones-y-tasaciones/")):
         return "Vendedores"
     if r.startswith(("/off-market/", "/valorar-visita/", "/se-busca/", "/herramientas/dejar-de-buscar/")):
         return "Compradores"
@@ -466,13 +467,42 @@ def form_documento(seleccion: str = "") -> str:
 </form>'''
 
 
+def form_tasacion() -> str:
+    """Pide una valoración, una tasación oficial o un informe pericial. Va a la hoja «Tasaciones».
+    La casilla de venta es aparte y opcional: sin ella no se llama a nadie para ofrecerle vender."""
+    return '''<form class="form-card" data-form="tasacion" novalidate>
+  <h2>Pedir presupuesto</h2>
+  <div class="form-grid">
+    <label class="campo"><span>Nombre</span><input type="text" name="nombre" autocomplete="given-name" required></label>
+    <label class="campo"><span>Teléfono o email</span><input type="text" name="contacto" autocomplete="tel" required></label>
+    <label class="campo full"><span>¿Qué necesitas?</span>
+      <select name="servicio" id="sel-servicio" required><option value="">Elige una opción</option><option value="no-lo-se">No lo sé: aconsejadme</option><option value="valoracion">Valoración profesional</option><option value="tasacion">Tasación oficial</option><option value="pericial">Informe pericial</option></select>
+    </label>
+    <label class="campo full"><span>¿Para qué lo necesitas?</span>
+      <select name="finalidad" required><option value="">Elige una opción</option><option>Vender</option><option>Comprar</option><option>Hipoteca</option><option>Herencia o donación</option><option>Separación o divorcio</option><option>Hacienda o impuestos</option><option>Juicio</option><option>Otro motivo</option></select>
+    </label>
+    <label class="campo"><span>Tipo de inmueble</span>
+      <select name="tipo_inmueble" required><option value="">Elige uno</option><option>Vivienda</option><option>Local</option><option>Suelo</option><option>Edificio</option><option>Otro</option></select>
+    </label>
+    <label class="campo"><span>Municipio o barrio</span><input type="text" name="zona" required></label>
+    <label class="campo full"><span>Dirección o referencia catastral <small>(opcional)</small></span><input type="text" name="direccion" autocomplete="off"></label>
+    <label class="campo full"><span>Algo más que debamos saber <small>(opcional)</small></span><textarea name="mensaje" placeholder="Si tienes una fecha límite, dínosla"></textarea></label>
+    <label class="check full"><input type="checkbox" name="acepta_privacidad" value="sí" required> <span>Acepto que uséis estos datos para contactarme y preparar el presupuesto. <a class="link" href="/aviso-legal/">Privacidad</a></span></label>
+    <label class="check full"><input type="checkbox" name="acepta_contacto_venta" value="sí"> <span>Me planteo vender y quiero que me contéis también cómo podéis ayudarme. <small>(opcional)</small></span></label>
+    <div class="hp" aria-hidden="true"><label>Web <input type="text" name="web" tabindex="-1" autocomplete="off"></label></div>
+    <div class="full"><button class="btn" type="submit">Pedir presupuesto</button><p class="estado-envio" role="status" aria-live="polite"></p></div>
+  </div>
+</form>'''
+
+
 def documentos_nav(ruta_actual: str) -> str:
     """Tarjetas entre las guías de documentos."""
     guias = [("/documentos/para-vender/", "Para vender", "La lista de documentos que te pedirá el notario, ajustada a tu caso."),
              ("/documentos/nota-simple/", "Nota simple", "Cómo pedirla y qué significa cada apartado: titular, hipoteca, embargos y otras cargas."),
              ("/documentos/valor-de-referencia/", "Valor de referencia", "Qué es, para qué sirve y cómo se consulta en el Catastro."),
              ("/documentos/certificado-energetico/", "Certificado energético", "Cuándo es obligatorio, quién lo hace y cuánto dura."),
-             ("/documentos/planos-de-la-vivienda/", "Planos de la vivienda", "Dónde están los planos y qué hacer si no aparecen.")]
+             ("/documentos/planos-de-la-vivienda/", "Planos de la vivienda", "Dónde están los planos y qué hacer si no aparecen."),
+             ("/valoraciones-y-tasaciones/", "Valoraciones y tasaciones", "Cuál necesitas, quién la firma y cómo pedirla.")]
     tarjetas = [f'<a class="card-link" href="{r}"><strong>{e(t)}</strong>{e(d)}</a>' for r, t, d in guias if r != ruta_actual]
     return '<nav class="cards" aria-label="Guías de documentos">\n' + "\n".join(tarjetas) + "\n</nav>"
 
@@ -577,6 +607,8 @@ def rellenar_huecos(cuerpo: str, ruta: str = "") -> str:
             return form_familia(arg or "")
         if nombre == "form_documento":
             return form_documento(arg or "")
+        if nombre == "form_tasacion":
+            return form_tasacion()
         if nombre == "documentos_nav":
             return documentos_nav(ruta)
         if nombre == "form_propietario":
@@ -765,6 +797,7 @@ def pie(p: dict) -> str:
       <li><a href="/familias/cambiar-de-casa/">Cambio de vivienda</a></li>
       <li><a href="/off-market/">Off-market</a></li>
       <li><a href="/vender-sin-publicar/">Vender sin publicar</a></li>
+      <li><a href="/valoraciones-y-tasaciones/">Valoraciones y tasaciones</a></li>
       <li><a href="/valorar-mi-casa/">Valorador conceptual de viviendas</a></li>
       <li><a href="/documentos/planos-de-la-vivienda/croquis/">Croquis de tu casa</a></li>
       <li><a href="/valorar-visita/">Valorar una visita</a></li>
