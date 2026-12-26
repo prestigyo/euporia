@@ -828,8 +828,11 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-formas svg { display: block; box-sizing: border-box; width: 100%; height: 100%; padding: 5px; background: var(--field); border: 1px solid var(--line); border-radius: 3px; pointer-events: none; }
 .cq-formas path { fill: none; stroke: var(--fg-soft); stroke-width: 2px; }
 .cq-formas :checked + svg { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.cq-formas :checked + svg path { fill: color-mix(in srgb, var(--accent) 18%, transparent); stroke: var(--accent); }
+.cq-formas :checked + svg path:not(.cq-sala) { fill: color-mix(in srgb, var(--accent) 18%, transparent); stroke: var(--accent); }
 .cq-formas :focus-visible + svg { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* Armario que no deja medir hasta la pared */
+.cq-armario-datos p strong { color: var(--fg); }
+.cq-armario-datos .campo { grid-column: 1 / -1; max-width: 12rem; }
 .cq-lados { display: block; width: 100%; max-width: 260px; margin: 0 auto; }
 .cq-lados path { fill: none; stroke: var(--fg); stroke-width: 2px; stroke-linecap: square; }
 .cq-lados .cq-forma { fill: color-mix(in srgb, var(--accent) 12%, transparent); stroke: none; }
@@ -859,6 +862,7 @@ a.card-link:hover { border-color: var(--accent); }
 .cq-svg { display: block; width: 100%; height: auto; }
 .cq-svg .cq-r { fill: color-mix(in srgb, var(--accent) 10%, transparent); stroke: var(--fg); stroke-width: .04; }
 .cq-svg .cq-r.ext { stroke-dasharray: .15 .1; fill: none; }
+.cq-svg .cq-armario { stroke-width: .025; }
 .cq-svg text { fill: var(--fg); text-anchor: middle; font-family: var(--sans); }
 .cq-svg .cq-tn { font-weight: 500; }
 .cq-svg .cq-tm { font-size: .85em; fill: var(--fg-soft); }

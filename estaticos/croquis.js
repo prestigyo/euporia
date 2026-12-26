@@ -17,6 +17,9 @@
    con recorte.diagonal: lo que falta es la mitad de ese trozo, el triángulo de la esquina. La diagonal no se escribe
    (sale sola y se enseña para comprobarla), no lleva puertas ni ventanas y esa estancia no se une con otras. En el formulario se escribe
    pared a pared: cada lado tiene una letra en el dibujo y su casilla (ROLES, deducir).
+   Si un armario tapa una pared entera y no deja medir hasta ella, se escribe la medida hasta sus puertas y se marca en
+   qué pared está (armario). Su fondo se suma solo (entera); si no se puede medir, se cuentan 60 cm y sale como aproximado
+   en la tabla, en los mensajes y en el total. Uno por estancia. Si el armario deja llegar a la pared por algún lado, no se marca.
    Dos o más estancias se pueden unir (grupo): son un solo espacio, sin pared entre ellas. Se mueven y giran juntas,
    y los metros que comparten se restan del total (silueta, comun). Cada una conserva su nombre y sus medidas.
    Cuando las estancias interiores están juntas, se acota cuánto mide la casa de punta
@@ -46,7 +49,8 @@
    Al abrirlo no se pisa nada: el que estaba pasa a la lista, y un enlace ya abierto no se repite.
    Los enlaces enviados tienen que seguir abriéndose: si cambia su formato, sube la versión y conserva la anterior.
    Formato guardado: { v: 2, id, titulo, tabique, vista, estancias: [{ id, nombre, largo,
-   ancho, x, y, giro, huecos, recorte, grupo }] }. grupo es opcional: un texto, igual en las estancias unidas. huecos es opcional: [{ id, tipo: "puerta" o
+   ancho, x, y, giro, huecos, recorte, grupo, armario }] }. armario es opcional: { lado, fondo }, con lado 0 a 3 (como en los
+   huecos, SIN girar) y fondo como se escribió ("" si no se sabe). Con él, largo, ancho y recorte llegan solo hasta sus puertas. grupo es opcional: un texto, igual en las estancias unidas. huecos es opcional: [{ id, tipo: "puerta" o
    "ventana", lado, pos, ancho, bisagra, abre }], con lado 0 arriba, 1 derecha,
    2 abajo y 3 izquierda de la estancia SIN girar, y pos y ancho en metros (pos,
    desde la izquierda o desde arriba del rectángulo completo). Los lados 4 a 7 son las dos
@@ -101,6 +105,13 @@
    - C.calcular([d]) → 19,28 m² (20 menos 1,2 × 1,2 / 2). Sin diagonal, 18,56.
    - C.huecoEnMuro(d, { lado: 0, pos: 0, ancho: 0.8 }).pos → 1.2: la pared de arriba empieza donde acaba la diagonal.
    - Unida con otra: C.conjuntos([d con grupo "u1", otra con "u1"]) → []. En el enlace va como cuarto dato del recorte (1).
+
+   Casos de prueba del armario (a = dormitorio 3,45 de largo × 3 de ancho en (0, 0)):
+   - Con armario { lado: 1, fondo: "" } → C.entera(a).largo 4.05 y C.calcular([a]) → 12,15 m², con armario de 1,80 m² y aprox true.
+     Con fondo "55" → 4 m y 12,00 m², sin aprox. C.entera dos veces no lo suma dos veces.
+   - C.sitioArmario(a) → { n: 1, x: 3.45, y: 0, w: 0.6, h: 3 }. Girada cuatro veces, vuelve a la misma pared.
+   - En una L 5×4 con recorte 2 × 1,5 en la esquina 2: con el armario en el lado 0, ancho 4,6 y el recorte igual; en el lado 2, ancho 4,6 y recorte 2 × 2,1.
+   - Con la esquina en diagonal, en una de sus dos paredes no se suma.
 
    Casos de prueba de los lados de la L ([total, falta, queda]):
    - C.deducir(["", "2", "3"]) → total "5,00", falta "2". C.deducir(["5", "", "3"]) → total "5", falta "2,00".
@@ -169,14 +180,43 @@
     return [[[W, H], [0, H], [0, h], [w, h], [w, 0], [W, 0]], [[W, H], [0, H], [0, 0], [W - w, 0], [W - w, h], [W, h]],
       [[0, 0], [W, 0], [W, H - h], [W - w, H - h], [W - w, H], [0, H]], [[0, 0], [W, 0], [W, H], [w, H], [w, H - h], [0, H - h]]][esquina];
   }
-  // filas = [{ nombre, largo, ancho, recorte }] con largo y ancho ya en metros
+  /* Armario que no deja medir hasta la pared: ocupa entera una de las cuatro paredes de fuera. Lo escrito llega hasta sus
+     puertas y aquí se le suma el fondo. Si no se ha podido medir, se cuenta ARMARIO y se marca como aproximado (aprox) */
+  const ARMARIO = 0.60, ARMARIO_RARO = 1;                 // fondo habitual, y desde cuál se pide revisarlo, en metros
+  // Junto a una esquina en diagonal no cabe: la pared del fondo ya no sería la que se ha medido
+  const enChaflan = (e) => { const r = recorteDe(e), a = e.armario; return !!(r && r.diagonal && a && (a.lado === r.esquina || a.lado === (r.esquina + 3) % 4)); };
+  function armarioDe(e) {
+    const a = e.armario;
+    if (!a || ![0, 1, 2, 3].includes(a.lado) || enChaflan(e)) return null;
+    const f = medida(a.fondo);
+    return { lado: a.lado, fondo: f || ARMARIO, aprox: a.aprox === true || !f };
+  }
+  // La estancia de pared a pared, con el armario dentro. sumado: ya está hecho, y no se repite
+  function entera(e) {
+    const a = armarioDe(e), l = medida(e.largo), b = medida(e.ancho), r = recorteDe(e);
+    if (!a || !l || !b || e.armario.sumado) return e;
+    const mas = (n) => Math.round((n + a.fondo) * 100) / 100, eje = a.lado % 2 ? "largo" : "ancho";
+    const t = Object.assign({}, e, { largo: l, ancho: b, armario: Object.assign(a, { sumado: true }) });
+    t[eje] = mas(t[eje]);
+    // En una L, si está al final de un brazo, el brazo crece y el rincón también
+    if (r) { t.recorte = r; if (a.lado === r.esquina || a.lado === (r.esquina + 3) % 4) r[eje] = mas(r[eje]); }
+    return t;
+  }
+  // Dónde está en el dibujo, respecto a la esquina de la estancia: n, la pared, ya girada, y su rectángulo
+  function sitioArmario(e) {
+    const t = entera(e), a = t.armario && t.armario.sumado ? t.armario : null;
+    if (!a) return null;
+    const m = muroDe(t, ladoGirado(a.lado, t.giro === 90 ? 1 : 0)), f = a.fondo, c = m.n === 1 || m.n === 2 ? mm(m.c - f) : 0, largo = mm(m.b - m.a);
+    return Object.assign({ n: m.n }, m.n % 2 ? { x: c, y: m.a, w: f, h: largo } : { x: m.a, y: c, w: largo, h: f });
+  }
+  // filas = [{ nombre, largo, ancho, recorte, armario }] con largo y ancho ya en metros
   function calcular(filas) {
-    const est = filas.filter((f) => f.largo > 0 && f.ancho > 0).map((f, i) => {
-      const r = recorteDe(f);
+    const est = filas.filter((f) => f.largo > 0 && f.ancho > 0).map(entera).map((f, i) => {
+      const r = recorteDe(f), s = sitioArmario(f);
       return Object.assign(f.n ? { n: f.n } : {}, {
         nombre: (f.nombre || "").trim() || "Estancia " + (f.n || i + 1), largo: f.largo, ancho: f.ancho,
         area: Math.round((f.largo * f.ancho - (r ? r.largo * r.ancho / (r.diagonal ? 2 : 1) : 0)) * 100) / 100, exterior: EXTERIOR.test(f.nombre || "")
-      }, r ? { recorte: r } : {});
+      }, r ? { recorte: r } : {}, s ? { armario: Object.assign({}, f.armario, { area: Math.round(s.w * s.h * 100) / 100 }) } : {});
     });
     const suma = (a) => Math.round(a.reduce((s, x) => s + x.area, 0) * 100) / 100;
     const r2 = (n) => Math.round(n * 100) / 100, dentro = comun(filas, false), fuera = comun(filas, true), todo = r2(dentro + fuera);
@@ -199,13 +239,13 @@
   const puesta = (e) => numero(e.x) && numero(e.y);
   // Lo que ocupa en el dibujo: w en horizontal y h en vertical, ya girada
   function ocupa(e) {
-    const l = medida(e.largo), a = medida(e.ancho);
+    const t = entera(e), l = medida(t.largo), a = medida(t.ancho);
     return e.giro === 90 ? { w: a, h: l } : { w: l, h: a };
   }
   const visible = (e) => medida(e.largo) > 0 && medida(e.ancho) > 0;
   // El recorte tal como se ve, ya girado: w y h, lo que falta; izq y arriba, en qué esquina
   function corte(e) {
-    const r = recorteDe(e);
+    const r = recorteDe(entera(e));
     if (!r) return null;
     const g = e.giro === 90, q = (r.esquina + (g ? 1 : 0)) % 4;
     return { w: g ? r.ancho : r.largo, h: g ? r.largo : r.ancho, izq: q === 0 || q === 3, arriba: q < 2, diagonal: !!r.diagonal };
@@ -328,6 +368,9 @@
       if (r && typeof r === "object") n2.recorte = Object.assign({}, r, { largo: txt(r.largo), ancho: txt(r.ancho), esquina: [0, 1, 2, 3].includes(r.esquina) ? r.esquina : 1 });
       else delete n2.recorte;
       if (n2.recorte && n2.recorte.diagonal !== true) delete n2.recorte.diagonal;
+      const arm = e.armario;
+      if (arm && typeof arm === "object" && [0, 1, 2, 3].includes(arm.lado)) n2.armario = Object.assign({}, arm, { fondo: txt(arm.fondo) });
+      else delete n2.armario;
       if (n2.recorte && "lados" in n2.recorte) {
         const l = n2.recorte.lados;
         if (Array.isArray(l) && l.length === 2 && l.every((x) => Array.isArray(x) && x.length === 3)) n2.recorte.lados = l.map((x) => x.map(txt));
@@ -427,9 +470,11 @@
   function girar(e, todas) {
     const o = ocupa(e), giro = e.giro === 90 ? 0 : 90, sesgo = giro === 90 ? 1e-6 : -1e-6;
     const r = Object.assign({}, e, { giro });
-    if (giro === 0 && (todas || recorteDe(e))) {
+    if (giro === 0 && (todas || recorteDe(e) || armarioDe(e))) {
+      const t = entera(e);
+      if (armarioDe(e)) r.armario = Object.assign({}, e.armario, { lado: e.armario.lado ^ 2 });
       if (recorteDe(e)) r.recorte = Object.assign({}, e.recorte, { esquina: (e.recorte.esquina + 2) % 4 });
-      if (e.huecos) r.huecos = e.huecos.map((h) => Object.assign({}, h, { lado: h.lado ^ 2, pos: mm(medida(h.lado % 2 ? e.ancho : e.largo) - h.ancho - h.pos) },
+      if (e.huecos) r.huecos = e.huecos.map((h) => Object.assign({}, h, { lado: h.lado ^ 2, pos: mm(medida(h.lado % 2 ? t.ancho : t.largo) - h.ancho - h.pos) },
         h.bisagra ? { bisagra: h.bisagra === "fin" ? "inicio" : "fin" } : {}));
     }
     if (!puesta(e)) return r;
@@ -480,8 +525,9 @@
     const lista = e.huecos || [], n = Math.max(0, ...lista.map((h) => Number(String(h.id).slice(1)) || 0)) + 1;
     const base = Object.assign({ id: "h" + n, tipo, lado: 0, pos: 0, ancho: HUECOS[tipo] }, tipo === "puerta" ? { bisagra: "inicio", abre: "dentro" } : {});
     const puestos = lista.map((h) => huecoEnMuro(e, h));
+    const arm = sitioArmario(e);
     let mejor = null;
-    muros(e).forEach(({ lado, a, b }) => {
+    muros(e).filter((m) => !arm || m.lado !== arm.n).forEach(({ lado, a, b }) => {   // detrás del armario, no
       const ancho = Math.min(base.ancho, b - a), centro = (a + b - ancho) / 2, justa = ancho < base.ancho ? 20 : 0;   // mejor donde quepa entera
       for (let q = a; q <= b - ancho + 1e-9; q += PASO) {
         const h = ponerEnMuro(e, base, lado, q), m = huecoEnMuro(e, h);
@@ -511,7 +557,7 @@
     const grupos = Array.from(new Set(conjuntos(c.estancias).flat().map((e) => e.grupo)));
     const datos = [1, c.titulo || "", c.tabique, c.estancias.map((e) => [e.nombre, e.largo, e.ancho, puesta(e) ? n(e.x) : null, puesta(e) ? n(e.y) : null, e.giro ? 1 : 0,
       e.recorte ? [e.recorte.largo, e.recorte.ancho, e.recorte.esquina].concat(e.recorte.diagonal ? [1] : []) : 0,
-      (e.huecos || []).map((h) => [h.tipo === "puerta" ? 0 : 1, h.lado, n(h.pos), n(h.ancho), h.bisagra === "fin" ? 1 : 0, h.abre === "fuera" ? 1 : 0])].concat(grupos.includes(e.grupo) ? [grupos.indexOf(e.grupo) + 1] : []))];
+      (e.huecos || []).map((h) => [h.tipo === "puerta" ? 0 : 1, h.lado, n(h.pos), n(h.ancho), h.bisagra === "fin" ? 1 : 0, h.abre === "fuera" ? 1 : 0])].concat(grupos.includes(e.grupo) ? [grupos.indexOf(e.grupo) + 1] : e.armario ? [0] : [], e.armario ? [[e.armario.lado, e.armario.fondo]] : []))];
     const bytes = new TextEncoder().encode(JSON.stringify(datos));
     let t = "";
     bytes.forEach((b) => { t += String.fromCharCode(b); });
@@ -529,6 +575,7 @@
         const bien = cabe(e[3]) && cabe(e[4]), s = { nombre: txt(e[0]), largo: txt(e[1]), ancho: txt(e[2]), x: bien ? e[3] : null, y: bien ? e[4] : null, giro: e[5] === 1 ? 90 : 0 };
         if (Array.isArray(e[6])) s.recorte = Object.assign({ largo: txt(e[6][0]), ancho: txt(e[6][1]), esquina: e[6][2] }, e[6][3] === 1 ? { diagonal: true } : {});
         if (Number.isInteger(e[8]) && e[8] > 0 && e[8] <= MAX_ESTANCIAS) s.grupo = "u" + e[8];
+        if (Array.isArray(e[9])) s.armario = { lado: e[9][0], fondo: txt(e[9][1]) };
         const h = (Array.isArray(e[7]) ? e[7] : []).filter((q) => Array.isArray(q) && cabe(q[2]) && cabe(q[3])).slice(0, MAX_HUECOS);
         if (h.length) s.huecos = h.map((q) => (q[0] === 0 ? { tipo: "puerta", lado: q[1], pos: q[2], ancho: q[3], bisagra: q[4] === 1 ? "fin" : "inicio", abre: q[5] === 1 ? "fuera" : "dentro" }
           : { tipo: "ventana", lado: q[1], pos: q[2], ancho: q[3] }));
@@ -538,7 +585,7 @@
       return conDatos(c) ? c : null;
     } catch (e) { return null; }
   }
-  window.EuporiaCroquis = { calcular, medida, migrar, archivar, aEnlace, deEnlace, deducir, esquinasLados, colocarInicial, encajar, solapes, totales, girar, girarJuntas, conjuntos, silueta, pegar, huecoEnMuro, moverHueco, fondoHueco, huecoNuevo };
+  window.EuporiaCroquis = { calcular, medida, migrar, archivar, aEnlace, deEnlace, deducir, esquinasLados, colocarInicial, encajar, solapes, totales, girar, girarJuntas, conjuntos, silueta, pegar, huecoEnMuro, moverHueco, fondoHueco, huecoNuevo, entera, sitioArmario };
   if (!form || !salida) return;
 
   /* ---------- Utilidades ---------- */
@@ -588,6 +635,8 @@
   // Formas que se eligen: 0 a 3, la L con el rincón en esa esquina; 4 a 7, la misma esquina cortada en diagonal
   const ICONOS = ["M14 4H36V28H4V15H14Z", "M4 4H26V15H36V28H4Z", "M4 4H36V17H26V28H4Z", "M4 4H36V28H14V17H4Z",
     "M14 4H36V28H4V15Z", "M4 4H26L36 15V28H4Z", "M4 4H36V17L26 28H4Z", "M4 4H36V28H14L4 17Z"];
+  const PAREDES = ["de arriba", "de la derecha", "de abajo", "de la izquierda"];
+  const ICONOS_ARM = ["M4 4H36V11H4Z", "M29 4H36V28H29Z", "M4 21H36V28H4Z", "M4 4H11V28H4Z"];   // el armario en cada pared
   const LETRAS = "ABCDEF", NUEVA = 2;                     // NUEVA: esquina que falta al marcar «Tiene forma de L»
   /* Con la esquina en diagonal, las dos paredes del rincón de la L son una sola: la diagonal. Quedan cinco lados y se
      pide solo el total y lo que queda en cada sentido (lo que falta sale solo). La diagonal es la letra que tenía la
@@ -610,6 +659,14 @@
         ${LETRAS.split("").map((t, n) => `<label class="campo"><span>Lado ${t} <small>(m)</small></span><input type="text" inputmode="decimal" name="lado" data-lado="${n}" autocomplete="off" value="${esc(l[n % 2][ROLES[par][n]])}"><small data-sale></small></label>`).join("")}
         <p class="cq-diag" data-diag></p>
         <p class="cq-pega" data-pega aria-live="polite"></p>
+      </div>
+      <label class="cq-ele"><input type="checkbox" name="arm"${f.armario ? " checked" : ""}><span>Un armario no me deja medir hasta la pared</span></label>
+      <div class="cq-recorte cq-armario-datos" data-armario${f.armario ? "" : " hidden"}>
+        <p><strong data-mide>Mide hasta las puertas del armario</strong> y escribe esa medida arriba, como si fueran la pared. El fondo se suma solo.</p>
+        <div class="cq-formas" role="radiogroup" aria-label="Pared en la que está el armario"><p>¿En qué pared está?</p>${ICONOS_ARM.map((p, n) => `<label><input type="radio" name="pared-${i}" value="${n}"${n === (f.armario ? f.armario.lado : 0) ? " checked" : ""} aria-label="En la pared ${PAREDES[n]}"><svg viewBox="0 0 40 32" aria-hidden="true"><path class="cq-sala" d="M4 4H36V28H4Z"/><path d="${p}"/></svg></label>`).join("")}</div>
+        <label class="campo"><span>Fondo del armario <small>(m)</small></span><input type="text" inputmode="decimal" name="fondo" autocomplete="off" placeholder="No lo sé" value="${esc(f.armario ? f.armario.fondo || "" : "")}"></label>
+        <p>Para medirlo, abre una puerta y busca un sitio sin ropa: encima de la balda de arriba o a ras de suelo. <strong>¿No puedes? Déjalo vacío:</strong> contamos ${Math.round(ARMARIO * 100)} cm, lo habitual, y lo marcamos como aproximado.</p>
+        <p class="cq-pega" data-suma aria-live="polite"></p>
       </div>
     </fieldset>`;
   }
@@ -671,6 +728,8 @@
     return Array.from(form.querySelectorAll("[data-fila]")).map((el) => {
       const v = (n) => el.querySelector(`[name="${n}"]`).value, id = el.dataset.id;
       const e = Object.assign({ id, x: null, y: null, giro: 0 }, antes.get(id), { nombre: v("nombre"), largo: v("largo"), ancho: v("ancho") });
+      if (el.querySelector('[name="arm"]').checked) e.armario = Object.assign({}, e.armario, { lado: (Number(el.querySelector("[data-armario] :checked").value) + 4 - Number(el.dataset.giroArm || 0)) % 4, fondo: v("fondo") });
+      else delete e.armario;
       if (!el.querySelector('[name="ele"]').checked) { delete e.recorte; return e; }
       const forma = Number(el.querySelector(".cq-formas :checked").value), diag = forma > 3, l = leerLados(el);
       if (diag) l.forEach((x) => { if (medida(x[2])) x[1] = ""; });   // en diagonal, lo que falta sale del total y de lo que queda
@@ -711,10 +770,30 @@
     if (van === 3 && Math.abs(T - F - Q) > HOLGURA) return { mal: `${dos[0]} y ${dos[1]} suman ${dec(F + Q)} m, pero ${letra(0)} mide ${dec(T)} m. Tendrían que coincidir: revisa esas medidas.` };
     return {};
   }
+  // Como la L, el armario se enseña en la pared en la que se ve en el dibujo, también si la estancia está girada
+  function verArmario(el, e) {
+    const a = e && e.armario, q = (n) => el.querySelector(n), g = estado.vista === "colocar" && e && e.giro === 90 ? 1 : 0;
+    q("[data-armario]").hidden = !a;
+    el.dataset.giroArm = g;
+    if (!a) return;
+    q(`[data-armario] [value="${(a.lado + g) % 4}"]`).checked = true;
+    const t = entera(e), hecho = !!(t.armario && t.armario.sumado), mal = enChaflan(e) || medida(a.fondo) > ARMARIO_RARO, eje = a.lado % 2 ? "largo" : "ancho";
+    const mide = e.recorte ? "Mide hasta las puertas del armario" : `Mide el ${eje} hasta las puertas del armario`;
+    if (q("[data-mide]").textContent !== mide) q("[data-mide]").textContent = mide;
+    const f = medida(a.fondo) || ARMARIO, medido = medida(e[eje]);
+    const dicho = enChaflan(e) ? "El armario no puede ir en una pared que acaba en la esquina en diagonal: elige otra pared. Mientras tanto, no se suma."
+      : (hecho ? `De pared a pared: ${dec(medido)} + ${dec(f)} = ${dec(t[eje])} m${t.armario.aprox ? ", con el fondo aproximado" : ""}.` : "")
+        + (medida(a.fondo) > ARMARIO_RARO ? ` ¿Seguro que tiene ${dec(f)} m de fondo? Un armario no suele pasar de 1 m.` : "");
+    const p = q("[data-suma]");
+    if (p.textContent !== dicho) p.textContent = dicho;
+    p.classList.toggle("cq-mal", mal);
+    q('[name="fondo"]').classList.toggle("cq-mal", medida(a.fondo) > ARMARIO_RARO);
+  }
   function verEles() {
     const por = new Map(estado.estancias.map((e) => [e.id, e]));
     form.querySelectorAll("[data-fila]").forEach((el) => {
       const e = por.get(el.dataset.id), r = e && e.recorte, q = (n) => el.querySelector(n);
+      verArmario(el, e);
       el.classList.toggle("cq-es-ele", !!r);
       el.classList.toggle("cq-es-diag", !!(r && r.diagonal));
       q("[data-recorte]").hidden = !r;
@@ -750,6 +829,16 @@
     });
   }
 
+  // El armario: su frente y un aspa, que es como se suele dibujar un armario en un plano
+  function dibujoArmario(e, x, y) {
+    const s = sitioArmario(e);
+    if (!s) return "";
+    const p = (a, b) => mm(x + s.x + a) + " " + mm(y + s.y + b), { w, h } = s;
+    const frente = [[[0, h], [w, h]], [[0, 0], [0, h]], [[0, 0], [w, 0]], [[w, 0], [w, h]]][s.n];
+    return `<path class="cq-arco cq-armario" d="M${p(...frente[0])}L${p(...frente[1])}M${p(0, 0)}L${p(w, h)}M${p(w, 0)}L${p(0, h)}"/>`;
+  }
+  const conArmario = (e) => (e.armario ? `con armario de ${dec(e.armario.fondo)} m de fondo${e.armario.aprox ? " aproximado" : ""}` : "");
+
   /* ---------- Dibujo: cada estancia a la misma escala, en filas (no es la distribución real) ---------- */
   function dibujo(est) {
     const maxL = Math.max.apply(null, est.map((e) => e.largo));
@@ -760,7 +849,7 @@
       const caja = Math.max(e.largo, fs * 10.5);     // sitio mínimo para que quepa el texto
       if (x > 0 && x + caja > ANCHO) { x = 0; y += altoFila + pie + hueco; altoFila = 0; }
       const cx = x + caja / 2;
-      piezas += `<g><path d="${contorno(e, cx - e.largo / 2, y)}" class="cq-r${e.exterior ? " ext" : ""}"/>
+      piezas += `<g><path d="${contorno(e, cx - e.largo / 2, y)}" class="cq-r${e.exterior ? " ext" : ""}"/>${dibujoArmario(e, cx - e.largo / 2, y)}
         <text x="${cx.toFixed(3)}" y="${(y + e.ancho + fs * 1.3).toFixed(3)}" class="cq-tn">${esc(e.nombre)}</text>
         <text x="${cx.toFixed(3)}" y="${(y + e.ancho + fs * 2.5).toFixed(3)}" class="cq-tm">${dec(e.largo)} × ${dec(e.ancho)} m${e.recorte ? " " + forma(e) : ""} · ${m2(e.area)}</text></g>`;
       altoFila = Math.max(altoFila, e.ancho);
@@ -774,7 +863,7 @@
   const menos = (e) => e.recorte.diagonal ? `menos la esquina en diagonal, ${dec(e.recorte.largo)} × ${dec(e.recorte.ancho)} m / 2` : `menos ${dec(e.recorte.largo)} × ${dec(e.recorte.ancho)} m`;
   const forma = (e) => (!e.recorte ? "" : e.recorte.diagonal ? "con esquina en diagonal" : "en L");
   const tabla = (c) => `<table class="calc-tabla cq-tabla"><thead><tr><th>Estancia</th><th>Largo</th><th>Ancho</th><th>Superficie</th></tr></thead><tbody>${
-    c.est.map((e) => `<tr><th><b class="cq-n">${e.n}</b> ${esc(e.nombre)}${e.exterior ? " <small>(exterior)</small>" : ""}${e.recorte ? ` <small>(${forma(e)}, ${menos(e)})</small>` : ""}</th><td>${dec(e.largo)} m</td><td>${dec(e.ancho)} m</td><td>${m2(e.area)}</td></tr>`).join("")}
+    c.est.map((e) => `<tr><th><b class="cq-n">${e.n}</b> ${esc(e.nombre)}${e.exterior ? " <small>(exterior)</small>" : ""}${e.recorte ? ` <small>(${forma(e)}, ${menos(e)})</small>` : ""}${e.armario ? ` <small>(${conArmario(e)})</small>` : ""}</th><td>${dec(e.largo)} m</td><td>${dec(e.ancho)} m</td><td>${m2(e.area)}</td></tr>`).join("")}
     ${c.comun ? `<tr><th>Compartido por las estancias unidas <small>(se cuenta una sola vez)</small></th><td></td><td></td><td>−${m2(c.comun)}</td></tr>` : ""}
     ${c.exterior ? `<tr><th>Interior</th><td></td><td></td><td>${m2(c.interior)}</td></tr><tr><th>Exterior</th><td></td><td></td><td>${m2(c.exterior)}</td></tr>` : ""}
     <tr class="cq-total"><th>Total medido</th><td></td><td></td><td>${m2(c.total)}</td></tr></tbody></table>`;
@@ -786,7 +875,7 @@
      n es su número en la lista de estancias, el mismo que sale en su casilla del formulario y en la leyenda. «escala» son los píxeles que mide un metro. */
   const MARGEN = 2;                                       // metros libres alrededor de lo colocado
   const medidas = (e) => dec(e.largo) + " × " + dec(e.ancho) + (e.recorte ? (e.recorte.diagonal ? " en diagonal" : " en L") : "");
-  const cuenta = (e) => `${dec(e.largo)} × ${dec(e.ancho)} m${e.recorte ? ", " + menos(e) : ""} = ${m2(e.area)}`;
+  const cuenta = (e) => `${dec(e.largo)} × ${dec(e.ancho)} m${e.recorte ? ", " + menos(e) : ""} = ${m2(e.area)}${e.armario ? ", " + conArmario(e) : ""}`;
   function limites(piezas) {
     const x = Math.min(...piezas.map((e) => e.x)), y = Math.min(...piezas.map((e) => e.y));
     return { x, y, w: Math.max(...piezas.map((e) => e.x + ocupa(e).w)) - x, h: Math.max(...piezas.map((e) => e.y + ocupa(e).h)) - y };
@@ -798,14 +887,23 @@
     return regla.measureText(t).width * px / 100;
   }
   // Nombre y medidas si caben (de 15 a 11 px en pantalla); si no, el número de la estancia, que va a la leyenda.
-  // En una L, en el brazo donde quepan más grandes
+  // En una L, en el brazo donde quepan más grandes. El sitio del armario se deja libre
+  function libres(e) {
+    const o = ocupa(e), s = sitioArmario(e);
+    return partes(e).map((p) => {
+      if (!s) return p;
+      const x = s.n === 3 ? Math.max(p.x, s.w) : p.x, y = s.n === 0 ? Math.max(p.y, s.h) : p.y;
+      const q = { x, y, w: (s.n === 1 ? Math.min(p.x + p.w, o.w - s.w) : p.x + p.w) - x, h: (s.n === 2 ? Math.min(p.y + p.h, o.h - s.h) : p.y + p.h) - y };
+      return q.w > 0 && q.h > 0 ? q : p;
+    });
+  }
   function rotulo(e, escala) {
     const ancho100 = Math.max(anchoTexto(e.nombre, 100, 500), anchoTexto(medidas(e), 100, 400));
-    const { p, px } = partes(e).map((q) => ({ p: q, px: Math.min(15, Math.floor(Math.min((q.w * escala - 10) * 100 / ancho100, (q.h * escala - 6) / 2.5))) }))
+    const { p, px } = libres(e).map((q) => ({ p: q, px: Math.min(15, Math.floor(Math.min((q.w * escala - 10) * 100 / ancho100, (q.h * escala - 6) / 2.5))) }))
       .sort((a, b) => b.px - a.px || b.p.w * b.p.h - a.p.w * a.p.h)[0], cabe = px >= 11;
     const t = cabe ? `<text y="${-px * 0.25}" font-size="${px}" class="cq-tn">${esc(e.nombre)}</text><text y="${px}" font-size="${px}" class="cq-tl">${medidas(e)}</text>`
       : `<text y="4.5" font-size="13" class="cq-tn">${e.n}</text>`;
-    return { cabe, svg: `<g transform="translate(${mm(e.x + p.x + p.w / 2)} ${mm(e.y + p.y + p.h / 2)}) scale(${1 / escala})">${t}</g>` };
+    return { cabe, svg: dibujoArmario(e, e.x, e.y) + `<g transform="translate(${mm(e.x + p.x + p.w / 2)} ${mm(e.y + p.y + p.h / 2)}) scale(${1 / escala})">${t}</g>` };
   }
   const barraEscala = (x, y, escala) => `<g class="cq-metro" transform="translate(${x} ${y}) scale(${1 / escala})"><path d="M0 -4V4M0 0H${escala}M${escala} -4V4"/><text x="${escala + 8}" y="4" font-size="12">1 metro</text></g>`;
   // Hueco que hay que dejar alrededor para las puertas que abren hacia fuera
@@ -857,14 +955,14 @@
     }).join("") + piezas.map((e) => (e.huecos || []).map((h) => dibujoHueco(e, h, piezas, escala)).join("")).join("");
     const w = Math.max(l.w + borde * 2, 1 + 80 / escala) + cota, h = l.h + borde * 2 + pie + cota;
     // Debajo, las que no han cabido y la cuenta de las que tienen forma de L o una esquina en diagonal, que no sale de multiplicar largo por ancho
-    const notas = leyenda(sinSitio.filter((e) => !e.recorte)) + piezas.filter((e) => e.recorte).map((e) => `<li>${sinSitio.includes(e) ? `<b>${e.n}</b> ` : ""}${esc(e.nombre)} · ${cuenta(e)}</li>`).join("");
+    const notas = leyenda(sinSitio.filter((e) => !e.recorte && !e.armario)) + piezas.filter((e) => e.recorte || e.armario).map((e) => `<li>${sinSitio.includes(e) ? `<b>${e.n}</b> ` : ""}${esc(e.nombre)} · ${cuenta(e)}</li>`).join("");
     return `<svg class="cq-mapa" viewBox="${mm(l.x - borde - cota)} ${mm(l.y - borde - cota)} ${mm(w)} ${mm(h)}" style="width:${Math.round(w * escala)}px" role="img" aria-label="Croquis con las estancias colocadas">${dentro}${cotas(piezas, escala)}${
       barraEscala(l.x, mm(l.y + l.h + borde + pie / 2), escala)}</svg>${notas ? `<ul class="cq-leyenda">${notas}</ul>` : ""}`;
   }
 
   // Estancias con posición → piezas. calcular() deja fuera las mismas que visible() y en el mismo orden
   const aPiezas = (puestas, c) => puestas.filter(visible).map((e, i) => Object.assign({}, c.est[i], { id: e.id, x: e.x, y: e.y, giro: e.giro, huecos: e.huecos || [] }, e.grupo ? { grupo: e.grupo } : {}));
-  const contar = (l) => calcular(l.map((f, i) => ({ n: i + 1, x: f.x, y: f.y, giro: f.giro, grupo: f.grupo, nombre: f.nombre, largo: medida(f.largo), ancho: medida(f.ancho), recorte: f.recorte })));
+  const contar = (l) => calcular(l.map((f, i) => ({ n: i + 1, x: f.x, y: f.y, giro: f.giro, grupo: f.grupo, nombre: f.nombre, largo: medida(f.largo), ancho: medida(f.ancho), recorte: f.recorte, armario: f.armario })));
   const muestra = () => `<figure class="cq-muestra"><figcaption>Así puede quedar el croquis de tu casa <small>(ejemplo con medidas inventadas)</small></figcaption>${
     dibujoColocado(aPiezas(EJEMPLO.estancias, contar(EJEMPLO.estancias)))}<button class="btn ghost" type="button" data-ejemplo>Abrir el ejemplo y probarlo</button></figure>`;
 
@@ -973,10 +1071,14 @@
       completada = true; window.EuporiaMedir("herramienta_completada", { herramienta: "croquis" });
     }
   }
+  function fraseArmarios(c) {
+    const l = c.est.filter((e) => e.armario), n = l.filter((e) => e.armario.aprox).length;
+    return !l.length ? "" : `<p class="calc-sub">Incluye ${m2(l.reduce((s, e) => s + e.armario.area, 0))} de ${l.length === 1 ? "un armario" : l.length + " armarios"}${n ? `, ${n === l.length ? "" : `${n} de ellos `}con el fondo aproximado` : ""}.</p>`;
+  }
   function verCifras(c) {
     poner($("total"), `<p class="calc-lbl">Superficie medida · ${c.est.length} ${c.est.length === 1 ? "estancia" : "estancias"}</p>
         <p class="calc-big">${dec(c.total)} <small>m²</small></p>
-        ${c.exterior ? `<p class="calc-sub">${m2(c.interior)} de interior y ${m2(c.exterior)} de exterior (terrazas, balcones, patios).</p>` : ""}${c.comun ? `<p class="calc-sub">Los ${m2(c.comun)} que comparten las estancias unidas se cuentan una sola vez.</p>` : ""}`);
+        ${c.exterior ? `<p class="calc-sub">${m2(c.interior)} de interior y ${m2(c.exterior)} de exterior (terrazas, balcones, patios).</p>` : ""}${c.comun ? `<p class="calc-sub">Los ${m2(c.comun)} que comparten las estancias unidas se cuentan una sola vez.</p>` : ""}${fraseArmarios(c)}`);
     poner($("tabla"), tabla(c));
   }
   function verVista() {
@@ -1128,7 +1230,7 @@
       g.firstChild.setAttribute("class", "cq-p" + (e.exterior ? " ext" : ""));
       g.setAttribute("class", "cq-pieza" + (e.id === elegida && !huecoElegido ? " sel" : "") + (marcadas.has(e.id) ? " pisa" : "") + (enGrupo(e) ? " unida" : "") + (gesto && gesto.movido && gesto.id === e.id ? " mueve" : ""));
       g.setAttribute("aria-pressed", String(e.id === elegida && !huecoElegido));
-      g.setAttribute("aria-label", `${e.nombre}, ${dec(e.largo)} por ${dec(e.ancho)} metros${e.recorte ? (e.recorte.diagonal ? ", con una esquina en diagonal" : ", en forma de L") : ""}${enGrupo(e) ? `, unida con ${enGrupo(e).filter((o) => o !== e).map((o) => o.nombre).join(", ")}` : ""}. Muévela con las flechas y gírala con la R`);
+      g.setAttribute("aria-label", `${e.nombre}, ${dec(e.largo)} por ${dec(e.ancho)} metros${e.recorte ? (e.recorte.diagonal ? ", con una esquina en diagonal" : ", en forma de L") : ""}${e.armario ? ", con armario" : ""}${enGrupo(e) ? `, unida con ${enGrupo(e).filter((o) => o !== e).map((o) => o.nombre).join(", ")}` : ""}. Muévela con las flechas y gírala con la R`);
       g.lastChild.innerHTML = r.svg;
     });
     pintarHuecos();
@@ -1198,7 +1300,7 @@
   function confirmarCambio(id, esMovimiento) {
     const por = new Map(piezas.map((e) => [e.id, e]));
     estado.estancias = estado.estancias.map((e) => { const p = por.get(e.id); return p ? Object.assign({}, e, { x: p.x, y: p.y, giro: p.giro }, p.huecos.length || e.huecos ? { huecos: p.huecos } : {},
-      p.recorte && e.recorte ? { recorte: Object.assign({}, e.recorte, { esquina: p.recorte.esquina }) } : {}, p.grupo || e.grupo ? { grupo: p.grupo } : {}) : e; });
+      p.recorte && e.recorte ? { recorte: Object.assign({}, e.recorte, { esquina: p.recorte.esquina }) } : {}, p.armario && e.armario ? { armario: Object.assign({}, e.armario, { lado: p.armario.lado }) } : {}, p.grupo || e.grupo ? { grupo: p.grupo } : {}) : e; });
     guardar(); verEles();
     const c = contar(estado.estancias);                   // al mover o unir estancias unidas cambia lo que comparten
     if (!propio) ultimo = c;
@@ -1714,7 +1816,7 @@
   }
   form.addEventListener("input", (ev) => {
     if (ev.target.name === "ele") alternarEle(ev.target.closest("[data-fila]"));
-    if (ev.target.closest(".cq-formas")) cambiarForma(ev.target.closest("[data-fila]"), Number(ev.target.value) > 3);
+    if (ev.target.closest("[data-recorte] .cq-formas")) cambiarForma(ev.target.closest("[data-fila]"), Number(ev.target.value) > 3);
     pintar();
   });
   // La pared que se está escribiendo se resalta en el dibujo de las letras
