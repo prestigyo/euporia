@@ -324,7 +324,8 @@
         headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(datos) });
       const j = await r.json();
       if (!j || !j.ok) return "error";
-      if (window.EuporiaMedir) window.EuporiaMedir("generate_lead", { formulario: datos.tipo || "" });
+      // Un problema con el croquis no es un contacto: tiene su propio evento (croquis_problema)
+      if (window.EuporiaMedir && datos.tipo !== "croquis_problema") window.EuporiaMedir("generate_lead", { formulario: datos.tipo || "" });
       return "ok";
     } catch {
       return "error";

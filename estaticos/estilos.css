@@ -1001,6 +1001,15 @@ html.cq-quieta, html.cq-quieta body { overflow: hidden; }
 .cq-mas .cq-enlace { color: var(--accent); text-align: left; }
 .cq-plano-escala { margin: 1rem 0 0; font-size: .92rem; }
 .cq-plano-escala[hidden] { display: none; }
+/* Ventana «¿Algo no encaja con tu casa?» */
+.cq-problema form > * { margin: 0 0 1rem; }
+.cq-problema form > [hidden] { display: none; }
+.cq-problema fieldset { border: 0; padding: 0; min-width: 0; }
+.cq-problema legend { padding: 0; font-size: .85rem; font-weight: 500; }
+.cq-problema .cq-casos { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0 1rem; }
+.cq-problema .eleccion { margin: 0; padding: .4rem 0; }
+.cq-problema textarea { width: 100%; box-sizing: border-box; min-height: 6rem; }
+.cq-problema .estado-envio:empty { display: none; }
 .cq-imagen [data-como]:empty { display: none; }
 .cq-imagen .campo input { width: 100%; box-sizing: border-box; text-overflow: ellipsis; }
 .cq-imagen .campo + .btn-row, .cq-imagen .campo + p:empty + .btn-row { margin-top: 1rem; }

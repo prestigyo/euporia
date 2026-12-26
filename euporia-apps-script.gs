@@ -14,6 +14,7 @@
  *                                    visita: si la persona edita sus respuestas, se sustituye.
  *      negociacion                 → hoja "Negociaciones" (quiere que negociemos por él/ella)
  *      documento                   → hoja "Documentos" (valor de referencia, certificado energético, planos)
+ *      croquis_problema            → hoja "Problemas" (qué no encaja o falla en el croquis de la vivienda; contacto y croquis, opcionales)
  *      hipoteca                    → hoja "Hipotecas" (quiere que un intermediario estudie su caso; con consentimiento de cesión)
  *  - doGet (?accion=fichas): devuelve las fichas publicables de la hoja "Fichas".
  *      Solo salen las filas con publicar = sí Y autorizacion_escrita = sí,
@@ -80,13 +81,14 @@ const CABECERAS = {
     "diferencia_pct", "encaje", "obras_eur", "intuicion", "nota", "resumen", "acepta_privacidad", "pagina", "estado_interno"],
   Hipotecas: ["fecha", "nombre", "contacto", "mensaje", "resumen", "acepta_cesion", "acepta_privacidad", "pagina", "intermediario", "enlace_enviado", "estado_interno"],
   Documentos: ["fecha", "nombre", "contacto", "documento", "direccion", "mensaje", "acepta_privacidad", "pagina", "estado_interno"],
+  Problemas: ["fecha", "caso", "mensaje", "contacto", "croquis", "acepta_privacidad", "pagina", "estado_interno"],
   Fichas: ["ref", "tipo", "titulo", "zona", "entorno", "superficie_m2", "parcela_m2", "superficie_aprox", "dormitorios",
     "banos", "precio_desde", "precio_hasta", "rentabilidad", "certificado_energetico", "estado", "destacados",
     "nda", "cualificacion", "visibilidad", "autorizacion_escrita", "fecha_autorizacion", "publicar", "notas_internas"]
 };
 
 const DESTINO = { familia: "Familias", valoracion: "Valoraciones", propietario: "Propietarios", dossier: "Solicitudes", aviso: "Solicitudes",
-  busqueda: "Solicitudes", ficha_propuesta: "Propuestas", visita: "Visitas", negociacion: "Negociaciones", documento: "Documentos", hipoteca: "Hipotecas" };
+  busqueda: "Solicitudes", ficha_propuesta: "Propuestas", visita: "Visitas", negociacion: "Negociaciones", documento: "Documentos", croquis_problema: "Problemas", hipoteca: "Hipotecas" };
 
 /** Ejecutar una vez (o de nuevo tras actualizar): crea pestañas y añade las columnas que falten. */
 function configurar() {
@@ -142,7 +144,8 @@ const FORMATO = {
   Propietarios: { amarillo: ["estado_interno"], listas: { estado_interno: ESTADO_CONTACTO } },
   Valoraciones: { amarillo: ["estado_interno"], listas: { estado_interno: ESTADO_CONTACTO } },
   Negociaciones: { amarillo: ["estado_interno"], listas: { estado_interno: ESTADO_CONTACTO } },
-  Documentos: { amarillo: ["estado_interno"], listas: { estado_interno: ESTADO_CONTACTO } }
+  Documentos: { amarillo: ["estado_interno"], listas: { estado_interno: ESTADO_CONTACTO } },
+  Problemas: { amarillo: ["estado_interno"], listas: { estado_interno: ["Nuevo", "En estudio", "Resuelto", "Descartado"] } }
 };
 
 function letra_(n) {
@@ -306,6 +309,10 @@ function doPost(e) {
     }
     if (tipo === "negociacion" && String(d.acepta_privacidad) !== "sí") return json_({ ok: false, error: "sin consentimiento" });
     if (tipo === "hipoteca" && String(d.acepta_cesion) !== "sí") return json_({ ok: false, error: "sin consentimiento de cesión" });
+    if (tipo === "croquis_problema") {
+      if (!d.caso && !d.mensaje) return json_({ ok: false, error: "vacío" });
+      if ((d.contacto || d.croquis) && String(d.acepta_privacidad) !== "sí") return json_({ ok: false, error: "sin consentimiento" });
+    }
     anadirFila_(ss.getSheetByName(nombreHoja), d);
 
     // Los correos nunca deben hacer fallar un envío que ya está guardado
@@ -370,7 +377,8 @@ function doGet(e) {
 /** Añade una fila respetando el orden de las columnas de la hoja. */
 function anadirFila_(hoja, datos) {
   const cab = hoja.getRange(1, 1, 1, hoja.getLastColumn()).getValues()[0];
-  hoja.appendRow(cab.map((c) => (c === "fecha" ? new Date() : limpiar_(datos[c]))));
+  // El enlace del croquis lleva todas las medidas dentro: si se recorta, no se abre
+  hoja.appendRow(cab.map((c) => (c === "fecha" ? new Date() : limpiar_(datos[c], c === "croquis" ? 40000 : 0))));
 }
 
 /** Añade la fila o, si ya hay una con el mismo valor en la columna `clave`, la sustituye. */
@@ -439,7 +447,7 @@ function probarAviso() {
 
 /** Confirmación a quien deja un email. No repite lo que ha contado. */
 function acuse_(tipo, d) {
-  if (!AJUSTES.acuse || tipo === "aviso") return;
+  if (!AJUSTES.acuse || tipo === "aviso" || tipo === "croquis_problema") return;
   const destino = [d.email, d.contacto].map((v) => String(v || "").trim()).find((v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v));
   if (!destino) return;
   const nombre = String(d.nombre || "").split(" ")[0].replace(/[<>&"]/g, "");
@@ -475,10 +483,10 @@ function json_(obj) {
 }
 
 /** Recorta y evita que un texto se interprete como fórmula en la hoja. */
-function limpiar_(v) {
+function limpiar_(v, max) {
   if (v == null) return "";
   if (typeof v === "number") return v;
-  let s = String(v).slice(0, AJUSTES.maxLongitud);
+  let s = String(v).slice(0, max || AJUSTES.maxLongitud);
   if (/^[=+\-@]/.test(s)) s = "'" + s;
   return s;
 }

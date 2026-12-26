@@ -34,9 +34,10 @@
    Medición (solo con consentimiento, por medicion.js): herramienta_completada al tener 3 estancias y al colocar 2;
    croquis_enviado con canal (imagen, imagen_guardada, whatsapp, enlace o pdf) cuando se envía o se pulsa imprimir;
    croquis_enlace_abierto al abrir un enlace de otro dispositivo, y plano_escala_pedido al pedir el plano por WhatsApp.
-   Nunca llevan medidas, nombres ni nada escrito. El ejemplo no se mide.
+   croquis_problema al enviar un problema, sin decir cuál. Nunca llevan medidas, nombres ni nada escrito. El ejemplo no se mide.
    Las medidas y las posiciones se guardan solo en el navegador (localStorage,
-   clave euporia_croquis) y no se envían. Los botones de WhatsApp abren el texto
+   clave euporia_croquis) y no se envían, salvo que la persona cuente un problema («¿Algo no encaja con tu casa?»)
+   y marque que quiere adjuntar su croquis: va a la hoja «Problemas» (euporia-apps-script.gs). Los botones de WhatsApp abren el texto
    escrito y la persona decide si lo manda. La imagen del croquis (PNG) también se
    crea en el navegador: se comparte con el menú del dispositivo o se guarda.
    Se pueden guardar varios croquis: el abierto está en euporia_croquis y los demás, en la lista
@@ -699,7 +700,7 @@
       </div>`}
       <h2 tabindex="-1">Tus estancias</h2>
       <p>Mide cada estancia de pared a pared y escribe su largo y su ancho en metros (por ejemplo, 3,45). Si te resulta más cómodo, escríbelo en centímetros (345).</p>
-      <p class="vc-guardado">Las medidas se guardan solo en este dispositivo. No se envían a ningún sitio.</p>
+      <p class="vc-guardado">Las medidas se guardan solo en este dispositivo. No se envían a ningún sitio si tú no quieres.</p>
       <datalist id="cq-sugeridas">${SUGERIDAS.map((s) => `<option value="${esc(s)}">`).join("")}</datalist>
       <div data-filas>${filas.map((f) => fila(f)).join("")}</div>
       <div class="cq-fin">
@@ -1779,13 +1780,61 @@
       try { await navigator.clipboard.writeText(url.value); di("Enlace copiado. Pégalo en un mensaje."); medirCroquis("croquis_enviado", "enlace"); } catch (e) { url.focus(); url.select(); di("No se ha podido copiar solo. El enlace está seleccionado: cópialo tú."); }
     }
   });
+  /* ---------- «¿Algo no encaja con tu casa?»: problemas y formas que faltan, para mejorar la herramienta ---------- */
+  const CASOS = ["Varias plantas", "Parcela o jardín", "Piscina", "Paredes curvas u otras formas", "Algo no funciona", "Otra cosa"];
+  const ventanaProblema = document.createElement("dialog"), enP = (q) => ventanaProblema.querySelector(q);
+  ventanaProblema.className = "cq-imagen cq-problema";
+  ventanaProblema.setAttribute("aria-labelledby", "cq-problema-t");
+  ventanaProblema.innerHTML = `<h2 id="cq-problema-t">¿Algo no encaja con tu casa?</h2><form novalidate>
+    <fieldset><legend>¿Qué te falta o qué falla?</legend><div class="cq-casos">${CASOS.map((c) => `<label class="eleccion"><input type="checkbox" name="caso" value="${c}"> <span>${c}</span></label>`).join("")}</div></fieldset>
+    <label class="campo"><span>Cuéntanoslo <small>(sin nombres ni direcciones)</small></span><textarea name="mensaje" maxlength="1900"></textarea></label>
+    <label class="campo"><span>Correo o teléfono <small>(opcional, por si necesitamos preguntarte)</small></span><input type="text" name="contacto" maxlength="200" autocomplete="email"></label>
+    <label class="eleccion" data-adjuntar><input type="checkbox" name="croquis"> <span>Adjuntar mi croquis <small>Veremos sus medidas, su título y los nombres de las estancias.</small></span></label>
+    <label class="check" data-permiso hidden><input type="checkbox" name="acepta_privacidad"> <span>Acepto que uséis estos datos para entender el problema y, si os dejo mi contacto, para preguntarme. <a class="link" href="${(SITE.base || "")}/aviso-legal/" target="_blank" rel="noopener">Privacidad</a></span></label>
+    <div class="hp" aria-hidden="true"><label>Web <input type="text" name="web" tabindex="-1" autocomplete="off"></label></div>
+    <p class="estado-envio" role="status" aria-live="polite"></p>
+    <div class="btn-row"><button class="btn" type="submit">Enviar</button><button class="btn ghost" type="button" data-cerrar>Cerrar</button></div></form>`;
+  document.body.appendChild(ventanaProblema);
+  const formP = enP("form"), diceP = enP(".estado-envio");
+  // El permiso solo hace falta si se deja un contacto o se adjunta el croquis
+  const pidePermiso = () => { const si = !!formP.contacto.value.trim() || formP.croquis.checked; enP("[data-permiso]").hidden = !si; return si; };
+  formP.addEventListener("input", pidePermiso);
+  function verProblema() {
+    const hay = !propio && conDatos(estado);
+    enP("[data-adjuntar]").hidden = !hay;
+    if (!hay) formP.croquis.checked = false;
+    pidePermiso();
+    diceP.textContent = "";
+    ventanaProblema.showModal();
+  }
+  ventanaProblema.addEventListener("click", (ev) => { if (ev.target === ventanaProblema || ev.target.closest("[data-cerrar]")) ventanaProblema.close(); });
+  formP.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const boton = enP("[type=submit]"), casos = Array.from(formP.querySelectorAll('[name="caso"]:checked')).map((c) => c.value);
+    const mensaje = formP.mensaje.value.trim(), permiso = pidePermiso();
+    if (formP.web.value || boton.disabled) return;                       // trampa para bots
+    if (!casos.length && !mensaje) { diceP.textContent = "Marca al menos una opción o cuéntanos qué pasa."; formP.mensaje.focus(); return; }
+    if (permiso && !formP.acepta_privacidad.checked) { diceP.textContent = "Para enviar tu contacto o tu croquis, marca que lo aceptas."; formP.acepta_privacidad.focus(); return; }
+    const pagina = location.origin + location.pathname;
+    boton.disabled = true; boton.textContent = "Enviando…";
+    const r = await window.EuporiaComun.enviar({ tipo: "croquis_problema", caso: casos.join(", "), mensaje, contacto: formP.contacto.value.trim(),
+      croquis: formP.croquis.checked ? pagina + "#c=" + aEnlace(estado) : "", acepta_privacidad: permiso ? "sí" : "", pagina });
+    boton.disabled = false; boton.textContent = "Enviar";
+    if (r !== "ok") { window.EuporiaComun.avisoNoEnviado(diceP, r); return; }
+    medirCroquis("croquis_problema");
+    formP.reset(); pidePermiso();
+    diceP.textContent = "Recibido, gracias. Nos ayuda a mejorar la herramienta.";
+  });
+  const avisos = document.querySelector("[data-avisos]");
+  if (avisos) { avisos.hidden = false; avisos.querySelector("[data-problema]").addEventListener("click", verProblema); }
+
   // Identificador fijo para cada enlace: abrirlo dos veces no hace dos copias
   const idEnlace = (t) => { let a = 5381, b = 52711; for (const l of t) { const n = l.charCodeAt(0); a = (a * 33 ^ n) >>> 0; b = (b * 31 + n) >>> 0; } return "l" + a.toString(36) + b.toString(36); };
   function recibir() {
     const m = /^#c=(.*)$/.exec(location.hash);
     if (!m) return;
     history.replaceState(history.state, "", location.pathname + location.search);   // lo primero: que las medidas no queden en la dirección
-    [ventana, ventanaEnlace].forEach((v) => { if (v.open) v.close(); });
+    [ventana, ventanaEnlace, ventanaProblema].forEach((v) => { if (v.open) v.close(); });
     if (ampliado) ampliar(false);
     if (propio) { estado = propio; propio = null; }
     const c = deEnlace(m[1]);
