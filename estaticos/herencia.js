@@ -28,9 +28,29 @@
   const eur = (n, r = 100) => fmt.format(Math.round(n / r) * r) + " €";
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+  // Valor tasado medio por municipio (Ministerio de Vivienda), en estaticos/precios-vivienda.js,
+  // generado por datos/precios_vivienda.py. Solo da una primera referencia; no se envía.
+  const PRECIOS = window.EUPORIA_PRECIOS || null;
+  const etiquetaZona = (x) => `${x[1]} (${x[0]})`;
+  const listaZonas = document.getElementById("herencia-municipios");
+  if (listaZonas && PRECIOS) listaZonas.innerHTML = PRECIOS.municipios.map((x) => `<option value="${esc(etiquetaZona(x))}"></option>`).join("");
+  else if (!PRECIOS) ["municipio", "metros"].forEach((k) => { const c = form.elements[k] && form.elements[k].closest(".campo"); if (c) c.hidden = true; });
+  function zonaDe(texto) {
+    const t = String(texto || "").trim().toLowerCase();
+    if (!t || !PRECIOS) return null;
+    return PRECIOS.municipios.find((x) => etiquetaZona(x).toLowerCase() === t)
+      || (PRECIOS.municipios.filter((x) => x[1].toLowerCase() === t).length === 1 ? PRECIOS.municipios.find((x) => x[1].toLowerCase() === t) : null);
+  }
+  function referencia(d) {
+    const z = zonaDe(d.municipio);
+    if (!z || !d.metros) return { z };
+    const m2 = z[3] || z[4];
+    return { z, m2, valor: Math.round(d.metros * m2 / 1000) * 1000 };
+  }
+
   function leer() {
     const d = Object.fromEntries(new FormData(form));
-    return { valor: num(d.valor), herederos: Math.min(20, Math.max(1, num(d.herederos) || 2)), hipoteca: num(d.hipoteca),
+    return { municipio: d.municipio || "", metros: Math.min(5000, num(d.metros)), valor: num(d.valor), herederos: Math.min(20, Math.max(1, num(d.herederos) || 2)), hipoteca: num(d.hipoteca),
       cuota: num(d.cuota), renta: num(d.renta), gastos: num(d.gastos) };
   }
 
@@ -50,8 +70,27 @@
 
   function pintar() {
     const d = leer();
+    const ref = referencia(d);
+    const estimado = !d.valor && ref.valor;
+    if (estimado) d.valor = ref.valor;
+    let bloqueZona = "";
+    if (d.municipio.trim() && !ref.z) {
+      bloqueZona = `<p class="calc-nota">No tenemos datos de «${esc(d.municipio)}». El Ministerio de Vivienda publica el valor tasado solo de los municipios de más de 25.000 habitantes: elegid uno de la lista o el más cercano.</p>`;
+    } else if (ref.valor) {
+      const propio = !estimado ? d.valor : 0, dif = propio ? propio / ref.valor - 1 : 0;
+      const lectura = estimado ? "Como no habéis escrito un valor, las cuentas de arriba usan esta referencia."
+        : Math.abs(dif) < 0.15 ? "El valor que habéis escrito está cerca de esta referencia."
+        : dif > 0 ? "El valor que habéis escrito está bastante por encima de la media: puede estar justificado (zona, estado, terraza), pero conviene contrastarlo con una valoración."
+        : "El valor que habéis escrito está bastante por debajo de la media: puede ser por el estado o la zona, pero no la vendáis por debajo de su valor sin contrastarlo.";
+      bloqueZona = `<h3 class="calc-h">Referencia en ${esc(ref.z[1])}</h3>
+        <div class="calc-cajas">
+          <div class="calc-caja"><span class="bl">Valor tasado medio</span><span class="bv">${fmt.format(ref.m2)} €/m²</span><small>${ref.z[3] ? "Vivienda de más de cinco años" : "Todas las antigüedades"}, ${PRECIOS.periodo}.</small></div>
+          <div class="calc-caja"><span class="bl">${fmt.format(d.metros)} m² a ese valor</span><span class="bv">${eur(ref.valor, 1000)}</span><small>${esc(lectura)}</small></div>
+        </div>
+        <p class="calc-nota">Media de ${fmt.format(ref.z[5])} tasaciones de todo el municipio. Fuente: ${esc(PRECIOS.fuente)}. No es una valoración de vuestra casa ni el valor de referencia del Catastro, que es el que cuenta para el impuesto.</p>`;
+    }
     if (!d.valor) {
-      salida.innerHTML = '<div class="calc-vacio"><p>Escribe el valor aproximado de la vivienda y cuántos herederos sois para ver los cuatro caminos.</p></div>';
+      salida.innerHTML = '<div class="calc-vacio"><p>Escribe el valor aproximado de la vivienda (o el municipio y los metros) y cuántos herederos sois para ver los cuatro caminos.</p></div>' + bloqueZona;
       return;
     }
     const r = calcular(d), uno = r.n === 1;
@@ -67,7 +106,7 @@
       <div class="calc-hero">
         <p class="calc-lbl">Si vendéis y repartís, a ${uno ? "ti te queda" : "cada uno le toca"}</p>
         <p class="calc-big">${eur(Math.max(0, r.porHeredero))}</p>
-        <p class="calc-sub">Valor de ${eur(d.valor)}${d.hipoteca ? `, menos ${eur(d.hipoteca)} de hipoteca` : ""} y unos ${eur(r.gastosVenta)} de gastos de venta${uno ? "" : `, entre ${r.n} herederos a partes iguales`}. Antes de impuestos.</p>
+        <p class="calc-sub">Valor ${estimado ? "estimado" : "de"} ${eur(d.valor)}${estimado ? " (media tasada del municipio)" : ""}${d.hipoteca ? `, menos ${eur(d.hipoteca)} de hipoteca` : ""} y unos ${eur(r.gastosVenta)} de gastos de venta${uno ? "" : `, entre ${r.n} herederos a partes iguales`}. Antes de impuestos.</p>
       </div>
       ${avisos.length ? `<ul class="calc-avisos">${avisos.map((a) => `<li>${a}</li>`).join("")}</ul>` : ""}
       <h3 class="calc-h">Los cuatro caminos</h3>
@@ -80,13 +119,14 @@
         <div class="calc-caja"><span class="bl">4. Mantenerla entre todos</span><span class="bv">${eur(r.costePorHeredero, 10)}<small> / año${uno ? "" : " cada uno"}</small></span>
           <small>Lo que cuesta tenerla vacía: ${eur(r.costeMantener, 10)} al año entre gastos${d.cuota ? " e hipoteca" : ""}.${uno ? "" : " Si alguien quiere salir, puede pedir la división."}</small></div>
       </div>
+      ${bloqueZona}
       <div class="calc-claves">
         <p><strong>Impuestos:</strong> la herencia paga el impuesto de sucesiones sobre, como mínimo, el <a class="link" href="/documentos/valor-de-referencia/">valor de referencia del Catastro</a>, y la plusvalía municipal. Vender después puede tener IRPF. Más abajo te explicamos qué bonificaciones hay en la Comunidad Valenciana.</p>
         <p class="calc-nota">Son cuentas orientativas, antes de impuestos y con supuestos de gastos. No sustituyen a un asesor ni a una tasación.</p>
       </div>`;
     const acciones = document.getElementById("calc-herencia-acciones");
     if (acciones) acciones.hidden = false;
-    resumenActual = [`Herencia de una vivienda · ${eur(d.valor)} · ${r.n} heredero${uno ? "" : "s"}`,
+    resumenActual = [`Herencia de una vivienda · ${eur(d.valor)}${estimado ? " (estimado con la media tasada de " + ref.z[1] + ")" : ""} · ${r.n} heredero${uno ? "" : "s"}`,
       `1. Vender y repartir: ${eur(Math.max(0, r.porHeredero))}${uno ? "" : " cada uno"}`,
       uno ? null : `2. Que uno se la quede: pagaría ${eur(r.compensacion)} a los demás`,
       d.renta ? `3. Alquilarla: ${eur(r.alquilerPorHeredero, 10)} al año${uno ? "" : " cada uno"}` : null,
@@ -113,7 +153,7 @@
   // Precarga opcional: ?valor=250000&herederos=3
   try {
     const q = new URLSearchParams(location.search);
-    ["valor", "herederos", "hipoteca", "renta"].forEach((k) => { if (q.get(k) && form.elements[k]) form.elements[k].value = q.get(k); });
+    ["valor", "herederos", "hipoteca", "renta", "municipio", "metros"].forEach((k) => { if (q.get(k) && form.elements[k]) form.elements[k].value = q.get(k); });
   } catch (e) { /* sin parámetros */ }
   pintar();
 })();
