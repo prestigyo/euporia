@@ -195,6 +195,16 @@ Cada cambio subido a `main` vuelve a publicar la web. Otra rama genera su propia
 Los registros del correo (MX, SPF, DKIM, DMARC) se añaden en el DNS de Cloudflare. Si son de correo, déjalos en «DNS only».
 Las redirecciones 301 irán en un archivo `_redirects`, que se generará igual que `_headers` cuando haga falta.
 
+## Publicar en Netlify (preparado; todavía no está en uso)
+
+Motivo: en días de partido algunas operadoras bloquean las direcciones de Cloudflare y euporia.es no se ve.
+`netlify.toml` lleva el comando y la carpeta, así que al conectar el repositorio no hay que rellenar nada. `build.py` detecta `NETLIFY=true`.
+
+- Rama de producción: `main`. Las demás ramas salen en una dirección de prueba, sin indexar.
+- Cuando `euporia.es` sea el dominio principal en Netlify, **vuelve a publicar una vez**: así la dirección `*.netlify.app` pasa a llevar a euporia.es.
+- El DNS y el correo siguen en Cloudflare. El registro de `euporia.es` y el de `www` van en «DNS only»; los del correo no se tocan.
+- Marcha atrás: volver a añadir `euporia.es` y `www` en Cloudflare Pages → Custom domains.
+
 ## Publicar en GitHub Pages (versión antigua, ya no se usa)
 
 Se deja por si hiciera falta. Mientras exista, `docs/` debe seguir en noindex: no la regeneres para euporia.es.

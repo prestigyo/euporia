@@ -1,0 +1,4 @@
+# Publicación en Netlify. Ver «Publicar en Netlify» en LEEME.md.
+[build]
+  command = "python3 build.py"
+  publish = "docs"

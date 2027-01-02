@@ -160,7 +160,14 @@ if EN_CLOUDFLARE:
     SITIO["dominio"] = SITIO["dominio_final"] or os.environ.get("CF_PAGES_URL", "").rstrip("/")
     SITIO["prototipo"] = False
 
-# Atajos cortos con redirección permanente (docs/_redirects, solo en Cloudflare)
+# Netlify define NETLIFY=true al compilar. La web sale igual que en Cloudflare; solo cambian _headers y _redirects.
+EN_NETLIFY = os.environ.get("NETLIFY") == "true"
+if EN_NETLIFY:
+    SITIO["base"] = ""
+    SITIO["dominio"] = SITIO["dominio_final"] or os.environ.get("URL", "").rstrip("/")
+    SITIO["prototipo"] = False
+
+# Atajos cortos con redirección permanente (docs/_redirects, en Cloudflare y en Netlify)
 REDIRECCIONES = """\
 /hipoteca /familias/hipoteca/ 301
 /diagnostico /familias/hipoteca/diagnostico/ 301
@@ -175,12 +182,35 @@ https://:project.pages.dev/*
 https://:version.:project.pages.dev/*
 \tX-Robots-Tag: noindex
 
+"""
+
+# Cabeceras de seguridad, comunes a los dos alojamientos.
+CABECERAS_COMUNES = """\
 /*
 \tX-Content-Type-Options: nosniff
 \tX-Frame-Options: SAMEORIGIN
 \tReferrer-Policy: strict-origin-when-cross-origin
 \tPermissions-Policy: camera=(), microphone=(), geolocation=()
 """
+
+
+def cabeceras_netlify() -> str:
+    """La web publicada se indexa siempre; las versiones de prueba (otras ramas), nunca."""
+    if os.environ.get("CONTEXT", "production") == "production":
+        return CABECERAS_COMUNES
+    return CABECERAS_COMUNES + "\tX-Robots-Tag: noindex\n"
+
+
+def redirecciones_netlify() -> str:
+    """Cuando euporia.es ya es el dominio principal en Netlify, la dirección *.netlify.app lleva a él.
+    Antes no se añade, para poder probar la web en *.netlify.app."""
+    nombre = os.environ.get("SITE_NAME", "")
+    final = SITIO["dominio_final"]
+    if (os.environ.get("CONTEXT") == "production" and nombre and final
+            and os.environ.get("URL", "").rstrip("/") == final):
+        return f"https://{nombre}.netlify.app/* {final}/:splat 301!\n" + REDIRECCIONES
+    return REDIRECCIONES
+
 
 # Situaciones de la puerta de familias. "url" externa (http) o ruta interna.
 SITUACIONES = [
@@ -946,8 +976,11 @@ def main() -> None:
 
     dominio = SITIO["dominio"].replace("https://", "").replace("http://", "")
     if EN_CLOUDFLARE:
-        (SALIDA / "_headers").write_text(CABECERAS_CLOUDFLARE, encoding="utf-8")
+        (SALIDA / "_headers").write_text(CABECERAS_CLOUDFLARE + CABECERAS_COMUNES, encoding="utf-8")
         (SALIDA / "_redirects").write_text(REDIRECCIONES, encoding="utf-8")
+    elif EN_NETLIFY:
+        (SALIDA / "_headers").write_text(cabeceras_netlify(), encoding="utf-8")
+        (SALIDA / "_redirects").write_text(redirecciones_netlify(), encoding="utf-8")
     elif "[" not in dominio and not SITIO["base"]:
         (SALIDA / "CNAME").write_text(dominio + "\n")
 
@@ -955,7 +988,7 @@ def main() -> None:
     if "[DOMINIO]" in SITIO["dominio"]:
         print("Aviso: el dominio sigue sin definir ([DOMINIO]) en SITIO['dominio'].")
     if SITIO["prototipo"]:
-        print("Aviso: modo prototipo (noindex). La versión indexable se genera en Cloudflare.")
+        print("Aviso: modo prototipo (noindex). La versión indexable se genera al publicar.")
     else:
         comprobar_publicacion()
 
